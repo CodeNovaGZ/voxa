@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Voxa - Asistente financiero personal
+
+# ─── Parámetros ───────────────────────────────────────────────────────────────
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+    Description: Entorno de despliegue
+
+# ─── Configuración global de todas las funciones Lambda ──────────────────────
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures: [x86_64]
+    Timeout: 30
+    MemorySize: 256
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref VoxaTable
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: "1"
+    Tracing: Active
+
+# ─── Recursos ─────────────────────────────────────────────────────────────────
+Resources:
+
+  # ── API Gateway ──────────────────────────────────────────────────────────────
+  VoxaApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub "voxa-api-${Stage}"
+      StageName: !Ref Stage
+      Cors:
+        AllowMethods: "'GET,POST,PATCH,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization'"
+        AllowOrigin: "'*'"
+      AccessLogSetting:
+        DestinationArn: !GetAtt ApiGatewayLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","status":"$context.status","responseLength":"$context.responseLength"}'
+
+  ApiGatewayLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/voxa/api-gateway/${Stage}"
+      RetentionInDays: 7
+
+  # ── DynamoDB ──────────────────────────────────────────────────────────────────
+  VoxaTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "Voxa-Main-${Stage}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  # ── Lambda: Chat ──────────────────────────────────────────────────────────────
+  ChatFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "voxa-chat-${Stage}"
+      CodeUri: ../functions/chat/dist/
+      Handler: handler.handler
+      Description: Procesa interacciones conversacionales con Bedrock
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VoxaTable
+        # Los inference profiles cross-region (us.*) enrutan entre us-east-1,
+        # us-east-2 y us-west-2 internamente, por eso necesitamos las tres regiones
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                - "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                - "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+      Events:
+        ChatPost:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /chat
+            Method: POST
+        ChatOptions:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /chat
+            Method: OPTIONS
+      LoggingConfig:
+        LogGroup: !Ref ChatLogGroup
+
+  ChatLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/voxa/functions/chat/${Stage}"
+      RetentionInDays: 7
+
+# ─── Outputs ──────────────────────────────────────────────────────────────────
+Outputs:
+  ApiUrl:
+    Description: URL base de la API de Voxa
+    Value: !Sub "https://${VoxaApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
+    Export:
+      Name: !Sub "voxa-api-url-${Stage}"
+
+  ChatEndpoint:
+    Description: Endpoint para el chat
+    Value: !Sub "https://${VoxaApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}/chat"
+
+  TableName:
+    Description: Nombre de la tabla DynamoDB
+    Value: !Ref VoxaTable
+    Export:
+      Name: !Sub "voxa-table-${Stage}"

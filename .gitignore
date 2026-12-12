@@ -1,0 +1,39 @@
+# Instaladores
+*.zip
+*.tar.gz
+sam-installation/
+
+# Dependencias
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+dist/
+build/
+.next/
+out/
+
+# AWS SAM
+.aws-sam/
+samconfig.toml
+
+# Variables de entorno (NUNCA subir esto)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
+
+# TypeScript
+*.tsbuildinfo
