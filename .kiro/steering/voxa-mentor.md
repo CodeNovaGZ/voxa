@@ -78,7 +78,7 @@ el backend usa el `sub` del token en lugar de `USER_ID = "001"`. Apps llaman a l
 (sin paquetes nativos); sesión en el móvil con `expo-secure-store` (nativo → UNA compilación EAS preview al final
 de esta fase, junto con los íconos del rediseño).
 - [x] Backend: User Pool + App Client + authorizer (desplegado); `sub` en las 5 Lambdas (las categorías por defecto ya son virtuales, no hay que crearlas)
-- [ ] Migrar USER#001 a la cuenta demo: `node backend/scripts/migrate-user.mjs --to <sub>` (Maicol crea la cuenta primero)
+- [x] Migrar USER#001: no hace falta (Maicol empieza con una cuenta nueva; el script queda por si acaso)
 - [x] Móvil: grupo (auth) con login/registro/verificar (Rufo + tokens); chat protegido (`Stack.Protected`); Bearer + renovación; cerrar sesión
 - [x] Web: /login, /registro, /verificar; rutas protegidas; token en lib/api.ts; cerrar sesión en la barra lateral
 - [x] Pruebas API: 401 sin token (con CORS), renovación de token, dos cuentas aisladas, chat con token
