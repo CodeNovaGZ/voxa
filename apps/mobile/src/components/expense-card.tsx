@@ -34,7 +34,7 @@ function formatDate(date?: string | null): string {
 
 interface Props {
   expenses: PendingExpense[];
-  status: 'pending' | 'saved' | 'cancelled';
+  status: 'pending' | 'saved' | 'updated' | 'cancelled';
   /** Solo la tarjeta pendiente más reciente muestra los botones */
   showActions?: boolean;
   busy?: boolean;
@@ -56,7 +56,9 @@ export function ExpenseCard({ expenses, status, showActions, busy, onConfirm, on
   const missingAmount = expenses.some((e) => !e.amount);
   const total = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
   const title =
-    status === 'saved'
+    status === 'updated'
+      ? '✏️ Gasto corregido'
+      : status === 'saved'
       ? multiple ? `✅ ${expenses.length} gastos registrados` : '✅ Gasto registrado'
       : status === 'cancelled'
         ? '✖️ Cancelado'

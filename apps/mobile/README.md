@@ -1,56 +1,74 @@
-# Welcome to your Expo app 👋
+# Voxa — App móvil
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Asistente financiero por voz: hablas, Voxa interpreta el gasto con Amazon Bedrock,
+te lo muestra para confirmar y lo guarda en DynamoDB.
 
-## Get started
+**Stack:** Expo SDK 58 + React Native + TypeScript + Expo Router.
 
-1. Install dependencies
+## Variantes de la app
 
-   ```bash
-   npm install
-   ```
+| Variante | Nombre en el teléfono | Paquete | Para qué |
+|----------|----------------------|---------|----------|
+| `development` | Voxa Dev | `com.voxa.app` | Programar: carga el JavaScript desde tu PC |
+| `preview` | Voxa | `com.voxa.app.preview` | Demo y uso real: el JavaScript va dentro del APK |
 
-2. Start the app
+La variante se elige con `APP_VARIANT` (ver `app.config.ts` y `eas.json`).
+Se pueden instalar las dos a la vez.
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Desarrollo (APK de desarrollo)
 
 ```bash
-npm run reset-project
+# 1. URL de la API (solo la primera vez)
+cp .env.example .env
+
+# 2. Servidor de desarrollo (WSL necesita --tunnel)
+npx expo start --tunnel
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Abre **Voxa Dev** en el teléfono y escanea el QR con la cámara.
 
-### Other setup steps
+Solo hay que **recompilar** el APK de desarrollo si agregas un paquete con código
+nativo o cambias `app.json` / `app.config.ts`:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx eas-cli@latest build --profile development --platform android
+```
 
-## Learn more
+## APK independiente (sin servidor)
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npx eas-cli@latest build --profile preview --platform android
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Instala el APK desde el enlace que entrega EAS. Funciona sin tu PC: solo necesita
+internet para hablar con la API en AWS. Cada cambio de código requiere una nueva
+compilación.
 
-## Join the community
+> `.env` no se sube a EAS (está en `.gitignore`); por eso la URL de la API del perfil
+> `preview` está en `eas.json`.
 
-Join our community of developers creating universal apps.
+## Estructura
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```
+src/
+├── app/
+│   ├── _layout.tsx        Raíz de la navegación (una sola pantalla, sin encabezado)
+│   └── index.tsx          Pantalla de conversación
+├── components/
+│   └── expense-card.tsx   Tarjeta con uno o varios gastos, confirmar / cancelar
+├── hooks/
+│   └── use-voice.ts       Reconocimiento de voz (expo-speech-recognition, es-CO)
+└── services/
+    ├── api.ts             Cliente de POST /chat
+    └── speech.ts          Respuestas habladas (expo-speech)
+```
+
+## Qué se puede decir
+
+- "Gasté 32.000 en gasolina y 18.000 en almuerzo"
+- "Ayer gasté 15.000 en taxi"
+- "¿Cuánto he gastado este mes?"
+- "Crea un presupuesto de 300.000 para alimentación"
+- "¿Cuánto me queda para transporte?"
+
+Cuando Voxa pide confirmación: "sí", "el almuerzo fueron 20.000", "quita el segundo" o "cancela".

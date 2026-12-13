@@ -7,7 +7,9 @@ import {
   Transaction,
 } from "@voxa/shared";
 import { interpretMessage } from "./bedrock";
-import { saveTransaction, getTransactions } from "./dynamodb";
+import { createTransaction } from "../../../lib/src/db";
+import { todayString } from "../../../lib/src/dates";
+import { queryExpenses, updateExpenseFromChat } from "./expenses";
 import { createBudgetFromChat, getBudgetFromChat } from "./budgets";
 
 // ─── Helper: respuesta HTTP estandarizada ─────────────────────────────────────
@@ -24,24 +26,6 @@ function response(statusCode: number, body: unknown): APIGatewayProxyResult {
     },
     body: JSON.stringify(body),
   };
-}
-
-// ─── Helper: fechas en hora de Colombia ───────────────────────────────────────
-// Lambda corre en UTC: sin esto, un gasto a las 8 p. m. en Colombia quedaría con
-// la fecha del día siguiente.
-
-const TIME_ZONE = "America/Bogota";
-
-function todayString(): string {
-  // en-CA formatea como YYYY-MM-DD
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
-}
-
-function currentMonthRange(): { from: string; to: string } {
-  const [year, month] = todayString().split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const mm = String(month).padStart(2, "0");
-  return { from: `${year}-${mm}-01`, to: `${year}-${mm}-${String(lastDay).padStart(2, "0")}` };
 }
 
 // ─── Helper: formato de pesos ─────────────────────────────────────────────────
@@ -86,7 +70,7 @@ function validateExpenses(expenses: PendingExpense[]) {
 
 async function saveExpenses(userId: string, expenses: CreateTransaction[]) {
   const saved = [];
-  for (const expense of expenses) saved.push(await saveTransaction(userId, expense));
+  for (const expense of expenses) saved.push(await createTransaction(userId, expense));
   return saved;
 }
 
@@ -213,20 +197,12 @@ export const handler = async (
       }
 
       case "GET_EXPENSES": {
-        const { from, to } = currentMonthRange();
-        const transactions = await getTransactions(userId, {
-          fromDate: from,
-          toDate: to,
-        });
-
-        const total = transactions
-          .filter((t) => t.type === "EXPENSE")
-          .reduce((sum, t) => sum + t.amount, 0);
-
+        // Periodo y categoría interpretados por Bedrock; el backend valida, suma y redacta
+        const result = await queryExpenses(userId, interpreted);
         return response(200, {
-          message: `Este mes has gastado ${formatCOP(total)} en ${transactions.length} movimientos.`,
+          message: result.message,
           intent: interpreted.intent,
-          data: { transactions, total, count: transactions.length },
+          data: result.data,
           needs_confirmation: false,
         });
       }
@@ -255,11 +231,14 @@ export const handler = async (
       }
 
       case "UPDATE_EXPENSE": {
+        // Corregir un gasto ya guardado: el backend lo busca, valida y actualiza,
+        // y redacta el mensaje con lo que realmente cambió.
+        const result = await updateExpenseFromChat(userId, interpreted);
         return response(200, {
-          message: interpreted.response_message,
+          message: result.message,
           intent: interpreted.intent,
-          data: interpreted,
-          needs_confirmation: true,
+          data: result.data,
+          needs_confirmation: !result.updated,
         });
       }
 

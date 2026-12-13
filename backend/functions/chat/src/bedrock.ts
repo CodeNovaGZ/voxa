@@ -15,11 +15,17 @@ y devolver una respuesta en formato JSON estricto.
 INTENCIONES POSIBLES:
 - ADD_EXPENSE: el usuario quiere registrar un gasto
 - GET_EXPENSES: el usuario quiere consultar sus gastos
+  (date_from / date_to = rango en YYYY-MM-DD usando la FECHA DE HOY: "hoy" = hoy..hoy, "ayer" = ayer..ayer,
+  "esta semana" = lunes de esta semana..hoy, "este mes" = día 1..hoy, "el mes pasado" = mes anterior completo;
+  null si no menciona periodo. category = la categoría si la menciona, si no null)
 - GET_BUDGET: el usuario quiere saber su presupuesto disponible
   (category = la categoría por la que pregunta, o null si pregunta en general)
 - CREATE_BUDGET: el usuario quiere crear o cambiar el presupuesto mensual de una categoría
   (amount = el límite mensual, category = la categoría)
-- UPDATE_EXPENSE: el usuario quiere corregir un gasto
+- UPDATE_EXPENSE: el usuario quiere corregir un gasto YA REGISTRADO ("corrige el último gasto: fueron 35.000",
+  "el de la gasolina era de ayer"). amount / category / description / date = SOLO los valores nuevos que cambian
+  (null los demás). target_description = la palabra con la que identifica el gasto ("gasolina"), o null si dice
+  "el último". Si hay gastos pendientes de confirmar, una corrección es ADD_EXPENSE, no UPDATE_EXPENSE.
 - UNKNOWN: no puedes determinar la intención
 
 CATEGORÍAS ESTÁNDAR (usar exactamente estos nombres en inglés):
@@ -59,6 +65,28 @@ FORMATO DE RESPUESTA (ejemplo con dos gastos):
   ],
   "needs_confirmation": true,
   "response_message": "Entendí dos gastos: $32.000 en gasolina y $18.000 en almuerzo. ¿Los registro?"
+}
+
+FORMATO PARA CONSULTAS (ejemplo: "¿cuánto gasté esta semana en transporte?"):
+{
+  "intent": "GET_EXPENSES",
+  "category": "TRANSPORT",
+  "date_from": "2026-12-07",
+  "date_to": "2026-12-13",
+  "needs_confirmation": false,
+  "response_message": "Consulto tus gastos de transporte de esta semana."
+}
+
+FORMATO PARA CORREGIR UN GASTO GUARDADO (ejemplo: "corrige el de la gasolina, fueron 35.000"):
+{
+  "intent": "UPDATE_EXPENSE",
+  "target_description": "gasolina",
+  "amount": 35000,
+  "category": null,
+  "description": null,
+  "date": null,
+  "needs_confirmation": false,
+  "response_message": "Corrijo el gasto de gasolina a $35.000."
 }
 
 FORMATO PARA PRESUPUESTOS (ejemplo):

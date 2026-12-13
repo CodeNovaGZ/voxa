@@ -77,8 +77,12 @@ Reglas: solo presentación (sin tocar lógica ni API); evitar paquetes nativos n
 - IaC: AWS SAM (stack `voxa-dev`)
 - API: `https://ntzemnm5x8.execute-api.us-east-2.amazonaws.com/dev` (en `apps/mobile/.env` como `EXPO_PUBLIC_API_URL`)
 - Fechas del backend en zona `America/Bogota`; Bedrock recibe la fecha de hoy en el prompt
-- Chat: para presupuestos (CREATE_BUDGET / GET_BUDGET) usa `backend/lib` igual que el panel; el mensaje lo redacta
-  el backend DESPUÉS de guardar (nunca repetir el response_message de Bedrock como si la acción ya hubiera ocurrido)
+- Regla: en toda acción (gastos, presupuestos, correcciones, consultas) el mensaje lo redacta el backend DESPUÉS de actuar (nunca repetir el response_message de Bedrock como si la acción ya hubiera ocurrido)
+- Consultas por voz: Bedrock resuelve `date_from`/`date_to` y `category`; el backend valida el rango (sin futuro),
+  suma y redacta ("esta semana has gastado…", "ayer gastaste…"). Sin periodo = este mes.
+- Corregir gasto guardado (UPDATE_EXPENSE): `target_description` identifica el gasto (null = el último creado);
+  se busca en este mes y el anterior; solo cambian los campos que dijo el usuario.
+- Chat usa `backend/lib` para todo DynamoDB (se borró `chat/src/dynamodb.ts`).
 - Varios gastos por frase: Bedrock devuelve `expenses: [...]`. La respuesta de /chat trae `data.expenses` (pendientes)
   o `data.transactions` (guardados). Con varios gastos se pide confirmación la primera vez; se validan todos antes de guardar.
 - Confirmación: la app reenvía los gastos pendientes (`pending`, lista) con el siguiente mensaje; `confirm: true` guarda sin pasar por Bedrock

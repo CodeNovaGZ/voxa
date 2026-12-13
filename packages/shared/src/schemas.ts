@@ -38,6 +38,11 @@ export const BedrockResponseSchema = z.object({
   category: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   date: z.string().nullable().optional(),
+  // GET_EXPENSES: rango de fechas ya resuelto por el modelo ("esta semana" -> lunes..hoy)
+  date_from: z.string().nullable().optional(),
+  date_to: z.string().nullable().optional(),
+  // UPDATE_EXPENSE: palabras con las que el usuario identifica el gasto ("la gasolina"); null = el último
+  target_description: z.string().nullable().optional(),
   needs_confirmation: z.boolean().default(false),
   response_message: z.string(),
 });

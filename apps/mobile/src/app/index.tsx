@@ -21,7 +21,7 @@ import {
 } from '@/services/api';
 import { say, stopSpeaking } from '@/services/speech';
 
-type ExpenseStatus = 'pending' | 'saved' | 'cancelled';
+type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'cancelled';
 
 interface Message {
   id: string;
@@ -99,6 +99,15 @@ export default function ChatScreen() {
       closePending('remove');
       const id = addMessage({ text: reply.message, sender: 'bot', expenses: data.expenses, expenseStatus: 'pending' });
       setPending({ messageId: id, expenses: data.expenses });
+    } else if (reply.intent === 'UPDATE_EXPENSE' && data.transactions?.length) {
+      // Gasto ya guardado que se corrigió por voz
+      closePending('cancelled');
+      addMessage({
+        text: reply.message,
+        sender: 'bot',
+        expenses: data.transactions.map((t) => ({ ...t, category: t.categoryId })),
+        expenseStatus: 'updated',
+      });
     } else if (isExpense && data.transactions?.length) {
       // Gastos guardados en DynamoDB (vienen con categoryId en vez de category)
       closePending('remove');
