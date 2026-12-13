@@ -112,10 +112,31 @@ export type Insight = z.infer<typeof InsightSchema>;
 
 // ─── Chat ─────────────────────────────────────────────────────────────────────
 
-export const ChatMessageSchema = z.object({
-  message: z.string().min(1, { message: "El mensaje no puede estar vacío" }),
-  userId: z.string().default("001"), // temporal hasta tener Cognito
+// Gasto que Voxa interpretó pero que todavía espera confirmación del usuario.
+// La app lo guarda y lo reenvía con el siguiente mensaje, porque la Lambda
+// no recuerda nada entre una petición y otra.
+export const PendingExpenseSchema = z.object({
+  amount: z.number().positive().nullable().optional(),
+  currency: z.string().nullable().optional(),
+  category: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  date: z.string().nullable().optional(),
 });
+
+export type PendingExpense = z.infer<typeof PendingExpenseSchema>;
+
+export const ChatMessageSchema = z
+  .object({
+    message: z.string().default(""),
+    userId: z.string().default("001"), // temporal hasta tener Cognito
+    // Gasto pendiente de la pregunta anterior (si lo hay)
+    pending: PendingExpenseSchema.nullable().optional(),
+    // true = el usuario tocó "Confirmar": guardar `pending` sin pasar por Bedrock
+    confirm: z.boolean().optional(),
+  })
+  .refine((d) => (d.confirm ? !!d.pending : d.message.trim().length > 0), {
+    message: "El mensaje no puede estar vacío",
+  });
 
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 

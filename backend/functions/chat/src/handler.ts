@@ -1,7 +1,7 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
-import { ChatMessageSchema, CreateTransactionSchema } from "@voxa/shared";
+import { ChatMessageSchema, CreateTransactionSchema, PendingExpense } from "@voxa/shared";
 import { interpretMessage } from "./bedrock";
-import { saveTransaction, getTransactions, getTotalSpent } from "./dynamodb";
+import { saveTransaction, getTransactions } from "./dynamodb";
 
 // ─── Helper: respuesta HTTP estandarizada ─────────────────────────────────────
 
@@ -19,23 +19,57 @@ function response(statusCode: number, body: unknown): APIGatewayProxyResult {
   };
 }
 
-// ─── Helper: fecha actual en formato YYYY-MM-DD ───────────────────────────────
+// ─── Helper: fechas en hora de Colombia ───────────────────────────────────────
+// Lambda corre en UTC: sin esto, un gasto a las 8 p. m. en Colombia quedaría con
+// la fecha del día siguiente.
+
+const TIME_ZONE = "America/Bogota";
 
 function todayString(): string {
-  return new Date().toISOString().split("T")[0];
+  // en-CA formatea como YYYY-MM-DD
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
 }
 
-// ─── Helper: inicio y fin del mes actual ──────────────────────────────────────
-
 function currentMonthRange(): { from: string; to: string } {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), 1)
-    .toISOString()
-    .split("T")[0];
-  const to = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-    .toISOString()
-    .split("T")[0];
-  return { from, to };
+  const [year, month] = todayString().split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, "0");
+  return { from: `${year}-${mm}-01`, to: `${year}-${mm}-${String(lastDay).padStart(2, "0")}` };
+}
+
+// ─── Helper: formato de pesos ─────────────────────────────────────────────────
+
+function formatCOP(value: number): string {
+  return new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    minimumFractionDigits: 0,
+  }).format(value);
+}
+
+// ─── Helper: validar y guardar un gasto ───────────────────────────────────────
+// Bedrock interpreta; aquí el backend valida con Zod y guarda.
+
+async function saveExpense(userId: string, expense: PendingExpense) {
+  const parsed = CreateTransactionSchema.safeParse({
+    amount: expense.amount,
+    currency: expense.currency || "COP",
+    type: "EXPENSE",
+    categoryId: expense.category || "OTHER",
+    description: expense.description,
+    date: expense.date || todayString(),
+  });
+
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0].message };
+  }
+
+  if (parsed.data.date > todayString()) {
+    return { ok: false as const, error: "La fecha no puede ser futura." };
+  }
+
+  const saved = await saveTransaction(userId, parsed.data);
+  return { ok: true as const, saved };
 }
 
 // ─── Handler principal ────────────────────────────────────────────────────────
@@ -65,53 +99,71 @@ export const handler = async (
       });
     }
 
-    const { message, userId } = validation.data;
+    const { message, userId, pending, confirm } = validation.data;
 
-    console.log(`[CHAT] userId=${userId} message="${message}"`);
+    console.log(`[CHAT] userId=${userId} message="${message}" pending=${JSON.stringify(pending ?? null)} confirm=${!!confirm}`);
 
-    // 2. Enviar el mensaje a Bedrock para interpretarlo
-    const interpreted = await interpretMessage(message);
+    // 2a. El usuario tocó "Confirmar": guardamos el gasto pendiente sin pasar por Bedrock
+    if (confirm && pending) {
+      const result = await saveExpense(userId, pending);
+      if (!result.ok) {
+        return response(200, {
+          message: `No pude guardarlo: ${result.error}`,
+          intent: "ADD_EXPENSE",
+          data: pending,
+          needs_confirmation: true,
+        });
+      }
+      return response(200, {
+        message: `Listo, registré ${formatCOP(result.saved.amount)}.`,
+        intent: "ADD_EXPENSE",
+        data: result.saved,
+        needs_confirmation: false,
+      });
+    }
+
+    // 2b. Enviar el mensaje (y el gasto pendiente, si hay) a Bedrock para interpretarlo
+    const interpreted = await interpretMessage(message, { today: todayString(), pending });
 
     console.log(`[CHAT] intent=${interpreted.intent}`, interpreted);
 
     // 3. Actuar según la intención detectada
     switch (interpreted.intent) {
       case "ADD_EXPENSE": {
+        // Datos interpretados, con la fecha ya resuelta para mostrarlos en la app
+        const expense: PendingExpense = {
+          amount: interpreted.amount,
+          currency: interpreted.currency || "COP",
+          category: interpreted.category,
+          description: interpreted.description,
+          date: interpreted.date || todayString(),
+        };
+
         // Si falta información o hay ambigüedad, pedir confirmación
         if (interpreted.needs_confirmation || !interpreted.amount) {
           return response(200, {
             message: interpreted.response_message,
             intent: interpreted.intent,
-            data: interpreted,
+            data: expense,
             needs_confirmation: true,
           });
         }
 
-        // Validar los datos antes de guardar
-        const transactionData = CreateTransactionSchema.safeParse({
-          amount: interpreted.amount,
-          currency: interpreted.currency || "COP",
-          type: "EXPENSE",
-          categoryId: interpreted.category || "OTHER",
-          description: interpreted.description,
-          date: interpreted.date || todayString(),
-        });
+        const result = await saveExpense(userId, expense);
 
-        if (!transactionData.success) {
+        if (!result.ok) {
           return response(200, {
-            message: `Necesito más información. ${transactionData.error.issues[0].message}`,
-            intent: "UNKNOWN",
+            message: `Necesito más información. ${result.error}`,
+            intent: interpreted.intent,
+            data: expense,
             needs_confirmation: true,
           });
         }
-
-        // Guardar en DynamoDB
-        const saved = await saveTransaction(userId, transactionData.data);
 
         return response(200, {
           message: interpreted.response_message,
           intent: interpreted.intent,
-          data: saved,
+          data: result.saved,
           needs_confirmation: false,
         });
       }
@@ -127,14 +179,8 @@ export const handler = async (
           .filter((t) => t.type === "EXPENSE")
           .reduce((sum, t) => sum + t.amount, 0);
 
-        const formattedTotal = new Intl.NumberFormat("es-CO", {
-          style: "currency",
-          currency: "COP",
-          minimumFractionDigits: 0,
-        }).format(total);
-
         return response(200, {
-          message: `Este mes has gastado ${formattedTotal} en ${transactions.length} movimientos.`,
+          message: `Este mes has gastado ${formatCOP(total)} en ${transactions.length} movimientos.`,
           intent: interpreted.intent,
           data: { transactions, total, count: transactions.length },
           needs_confirmation: false,
