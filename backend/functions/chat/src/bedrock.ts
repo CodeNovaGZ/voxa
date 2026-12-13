@@ -16,7 +16,9 @@ INTENCIONES POSIBLES:
 - ADD_EXPENSE: el usuario quiere registrar un gasto
 - GET_EXPENSES: el usuario quiere consultar sus gastos
 - GET_BUDGET: el usuario quiere saber su presupuesto disponible
-- CREATE_BUDGET: el usuario quiere crear un presupuesto
+  (category = la categoría por la que pregunta, o null si pregunta en general)
+- CREATE_BUDGET: el usuario quiere crear o cambiar el presupuesto mensual de una categoría
+  (amount = el límite mensual, category = la categoría)
 - UPDATE_EXPENSE: el usuario quiere corregir un gasto
 - UNKNOWN: no puedes determinar la intención
 
@@ -28,31 +30,45 @@ REGLAS CRÍTICAS:
 2. Nunca inventes montos, saldos ni presupuestos. Solo extrae lo que el usuario dijo.
 3. Si el usuario no menciona fecha, usa null y el backend usará la fecha actual.
 4. Si el usuario menciona moneda en pesos colombianos, usa currency: "COP".
-5. needs_confirmation debe ser true si falta el monto o si hay ambigüedad en monto o categoría.
+5. ADD_EXPENSE: pon cada gasto mencionado como un elemento de "expenses" (uno o varios).
+   needs_confirmation debe ser true si hay MÁS DE UN gasto, si falta algún monto o si hay
+   ambigüedad en algún monto o categoría.
 6. response_message debe ser una respuesta natural y amigable en español para leerle al usuario.
    - Si needs_confirmation es true: resume lo que entendiste y pregunta si es correcto.
    - Si needs_confirmation es false en ADD_EXPENSE: confirma que quedó registrado (sin preguntar).
+   - Para CREATE_BUDGET y GET_BUDGET usa los campos amount y category (no "expenses").
 7. Usa la FECHA DE HOY (abajo) para convertir "hoy", "ayer", "el lunes", etc. a formato YYYY-MM-DD.
    Nunca uses una fecha futura.
 
-GASTO PENDIENTE:
-Si el mensaje incluye un "Gasto pendiente de confirmar", el usuario está respondiendo a tu pregunta anterior:
-- Si confirma ("sí", "correcto", "dale", "listo"): devuelve ADD_EXPENSE con los mismos datos y needs_confirmation: false.
-- Si corrige un dato ("no, fueron 35.000", "es transporte", "fue ayer"): devuelve ADD_EXPENSE combinando
-  el pendiente con la corrección; needs_confirmation: false si ya no queda ambigüedad.
-- Si cancela ("no", "cancela", "olvídalo"): devuelve intent UNKNOWN y un response_message que diga que no se guardó nada.
-- Si habla de algo distinto, ignora el pendiente y responde a su nuevo mensaje.
+GASTOS PENDIENTES:
+Si el mensaje incluye "Gastos pendientes de confirmar", el usuario está respondiendo a tu pregunta anterior:
+- Si confirma ("sí", "correcto", "dale", "listo"): devuelve ADD_EXPENSE con los mismos gastos y needs_confirmation: false.
+- Si corrige uno o varios datos ("no, fueron 35.000", "el almuerzo fue 20.000", "el segundo es transporte",
+  "fue ayer"): devuelve ADD_EXPENSE con TODOS los gastos, aplicando la corrección solo donde corresponde;
+  needs_confirmation: false si ya no queda ambigüedad.
+- Si quita uno ("el almuerzo no", "quita el segundo"): devuelve los gastos restantes.
+- Si cancela todo ("no", "cancela", "olvídalo"): devuelve intent UNKNOWN y un response_message que diga que no se guardó nada.
+- Si habla de algo distinto, ignora los pendientes y responde a su nuevo mensaje.
 
-FORMATO DE RESPUESTA:
+FORMATO DE RESPUESTA (ejemplo con dos gastos):
 {
   "intent": "ADD_EXPENSE",
-  "amount": 32000,
+  "expenses": [
+    { "amount": 32000, "currency": "COP", "category": "TRANSPORT", "description": "Gasolina", "date": null },
+    { "amount": 18000, "currency": "COP", "category": "FOOD", "description": "Almuerzo", "date": null }
+  ],
+  "needs_confirmation": true,
+  "response_message": "Entendí dos gastos: $32.000 en gasolina y $18.000 en almuerzo. ¿Los registro?"
+}
+
+FORMATO PARA PRESUPUESTOS (ejemplo):
+{
+  "intent": "CREATE_BUDGET",
+  "amount": 300000,
   "currency": "COP",
-  "category": "TRANSPORT",
-  "description": "Gasolina",
-  "date": null,
+  "category": "FOOD",
   "needs_confirmation": false,
-  "response_message": "Listo, registré $32.000 en transporte por gasolina."
+  "response_message": "Creo un presupuesto mensual de $300.000 para alimentación."
 }`;
 
 function buildSystemPrompt(today: string): string {
@@ -65,11 +81,11 @@ function buildSystemPrompt(today: string): string {
 
 export async function interpretMessage(
   userMessage: string,
-  context: { today: string; pending?: PendingExpense | null }
+  context: { today: string; pending?: PendingExpense[] | null }
 ): Promise<BedrockResponse> {
-  // Si hay un gasto pendiente, se lo mostramos al modelo junto al mensaje
-  const content = context.pending
-    ? `Gasto pendiente de confirmar: ${JSON.stringify(context.pending)}\n\nMensaje del usuario: ${userMessage}`
+  // Si hay gastos pendientes, se los mostramos al modelo junto al mensaje
+  const content = context.pending?.length
+    ? `Gastos pendientes de confirmar: ${JSON.stringify(context.pending)}\n\nMensaje del usuario: ${userMessage}`
     : userMessage;
 
   const messages = [{ role: "user" as const, content }];

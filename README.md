@@ -13,11 +13,12 @@ voxa/
 │   └── web/                 # React + TypeScript
 ├── backend/
 │   ├── functions/
-│   │   ├── chat/            # Procesa conversaciones con Bedrock
-│   │   ├── transactions/    # CRUD de movimientos
-│   │   ├── categories/      # CRUD de categorías
-│   │   ├── budgets/         # CRUD de presupuestos
-│   │   └── insights/        # Generación de insights con IA
+│   │   ├── chat/            # POST /chat: conversación con Bedrock
+│   │   ├── transactions/    # /transactions: CRUD de movimientos
+│   │   ├── categories/      # /categories: categorías
+│   │   ├── budgets/         # /budgets: presupuestos mensuales
+│   │   └── insights/        # /summary e /insights: dashboard e IA
+│   ├── lib/                 # Código compartido por las Lambdas (DynamoDB, fechas, router)
 │   └── infrastructure/      # AWS SAM template
 ├── packages/
 │   └── shared/              # Tipos y esquemas Zod compartidos
@@ -50,6 +51,9 @@ voxa/
 # Instalar dependencias
 npm install
 
-# Desplegar backend
-cd backend/infrastructure && sam deploy --guided
+# Compilar el backend (shared + todas las Lambdas, con esbuild)
+npm run build:backend
+
+# Compilar y desplegar (si falla por "token"/"Access Denied", correr antes: aws login)
+npm run deploy:backend -- --stack-name voxa-dev --region us-east-2 --capabilities CAPABILITY_IAM --resolve-s3 --parameter-overrides Stage=dev
 ```

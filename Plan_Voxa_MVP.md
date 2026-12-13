@@ -438,6 +438,32 @@ registrados desde el móvil.
 **Entregable:** panel web conectado al backend y a los mismos datos de
 la aplicación móvil.
 
+### Fase de rediseño --- cierre del desarrollo (app móvil y web)
+
+**Cuándo:** al terminar las funcionalidades (Día 3 y pendientes P1), antes de las
+pruebas finales del Día 4, para que la estabilización cubra el nuevo diseño.
+
+**Objetivo:** que Voxa se vea como un producto coherente y pulido en el móvil y en la
+web, sin cambiar lo que ya funciona.
+
+-   [ ] Definir identidad visual: paleta, tipografía, logo/ícono y tono de los mensajes.
+-   [ ] Unificar tokens de diseño (colores, espaciados, radios) entre móvil y web.
+-   [ ] Rediseñar la pantalla de conversación (burbujas, tarjeta de gasto, botón de micrófono y estados: escuchando, procesando, hablando).
+-   [ ] Ícono, splash y nombre de la app móvil.
+-   [ ] Modo oscuro en la app móvil (la web ya lo tiene).
+-   [ ] Pulir el panel web: dashboard, tablas, formularios, estados vacíos y de error.
+-   [ ] Revisar accesibilidad: contraste, tamaños táctiles, lectores de pantalla.
+-   [ ] Revisar en Android físico y en escritorio y móvil del navegador.
+
+**Reglas de la fase:**
+
+-   No cambiar la lógica ni la API: solo presentación.
+-   En la app móvil, evitar paquetes nativos nuevos (obligarían a recompilar el APK con EAS);
+    si se necesitan (por ejemplo, fuentes nuevas), hacer una sola compilación al final de la fase.
+-   Después del rediseño, volver a probar el flujo completo de la demo.
+
+**Entregable:** app móvil y panel web con diseño final, sin regresiones.
+
 ### Día 4 --- Lunes 14: pruebas y presentación
 
 **Objetivo:** estabilizar el MVP y preparar una demostración

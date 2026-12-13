@@ -45,16 +45,29 @@ Maicol no tiene experiencia previa con AWS. Debes:
 - [x] Probar flujo completo en Android físico
 
 ## Progreso Día 3 — Panel web e insights
-- [ ] Crear aplicación React
-- [ ] Diseñar dashboard
-- [ ] Mostrar indicadores financieros
-- [ ] Implementar historial y filtros
-- [ ] Implementar categorías
-- [ ] Implementar presupuestos
-- [ ] Conectar gráficas con datos reales
-- [ ] Crear cálculo de progreso de presupuestos
-- [ ] Implementar al menos dos insights
-- [ ] Verificar que un gasto nuevo se refleje en el dashboard
+- [x] Backend del panel: Lambdas `voxa-transactions-dev`, `voxa-categories-dev`, `voxa-budgets-dev`, `voxa-insights-dev` (/summary + /insights)
+- [x] Crear aplicación React (Vite + React 19.3.0 + TS + Tailwind 4 + Recharts, en `apps/web`)
+- [x] Diseñar dashboard
+- [x] Mostrar indicadores financieros
+- [x] Implementar historial y filtros
+- [x] Implementar categorías
+- [x] Implementar presupuestos
+- [x] Conectar gráficas con datos reales
+- [x] Crear cálculo de progreso de presupuestos
+- [x] Implementar al menos dos insights
+- [x] Verificar que un gasto nuevo se refleje en el dashboard (probado desde el panel; falta probar uno hecho por voz)
+
+## Fase de rediseño (al cierre del desarrollo, antes de las pruebas del Día 4)
+- [ ] Identidad visual: paleta, tipografía, logo/ícono, tono de los mensajes
+- [ ] Tokens de diseño unificados entre móvil y web
+- [ ] Rediseño de la pantalla de conversación (burbujas, tarjeta de gasto, micrófono, estados)
+- [ ] Ícono, splash y nombre de la app móvil
+- [ ] Modo oscuro en la app móvil
+- [ ] Pulir panel web (dashboard, tablas, formularios, estados vacíos/error)
+- [ ] Accesibilidad (contraste, tamaños táctiles, lectores de pantalla)
+- [ ] Revisión en Android físico y navegador (escritorio y móvil)
+Reglas: solo presentación (sin tocar lógica ni API); evitar paquetes nativos nuevos en móvil
+(o una sola recompilación EAS al final); volver a probar el flujo de la demo al terminar.
 
 ## Decisiones técnicas tomadas
 - Tabla DynamoDB: `Voxa-Main-dev` (single-table design, PK `USER#<id>`, SK `TRANSACTION#<fecha>#<uuid>`)
@@ -64,13 +77,27 @@ Maicol no tiene experiencia previa con AWS. Debes:
 - IaC: AWS SAM (stack `voxa-dev`)
 - API: `https://ntzemnm5x8.execute-api.us-east-2.amazonaws.com/dev` (en `apps/mobile/.env` como `EXPO_PUBLIC_API_URL`)
 - Fechas del backend en zona `America/Bogota`; Bedrock recibe la fecha de hoy en el prompt
-- Confirmación: la app reenvía el gasto pendiente (`pending`) con el siguiente mensaje; `confirm: true` guarda sin pasar por Bedrock
+- Chat: para presupuestos (CREATE_BUDGET / GET_BUDGET) usa `backend/lib` igual que el panel; el mensaje lo redacta
+  el backend DESPUÉS de guardar (nunca repetir el response_message de Bedrock como si la acción ya hubiera ocurrido)
+- Varios gastos por frase: Bedrock devuelve `expenses: [...]`. La respuesta de /chat trae `data.expenses` (pendientes)
+  o `data.transactions` (guardados). Con varios gastos se pide confirmación la primera vez; se validan todos antes de guardar.
+- Confirmación: la app reenvía los gastos pendientes (`pending`, lista) con el siguiente mensaje; `confirm: true` guarda sin pasar por Bedrock
 - Móvil: development build con EAS (cuenta Expo `codenovagz`, proyecto `@codenovagz/voxa`, paquete `com.voxa.app`). Solo recompilar si se agrega un paquete nativo o se cambia `app.json`
+- Una Lambda por carpeta en `backend/functions/` (transactions, categories, budgets, insights, chat).
+  Código compartido en `backend/lib/src` (db, dates, http, router, categories, budgets); esbuild lo incluye en cada Lambda.
+  Cada Lambda declara sus rutas con `createRouter` ("MÉTODO /ruta" → función). insights solo lee DynamoDB y es la única (con chat) que usa Bedrock.
+- Compilar todo: `npm run build:backend` (shared primero, luego las Lambdas). userId fijo "001" en el backend (no lo envía el cliente) hasta tener Cognito
+- Categorías: 8 predeterminadas (FOOD, TRANSPORT...) editables + personalizadas (SK `CATEGORY#<id>`)
+- Presupuestos: uno mensual por categoría (SK `BUDGET#<categoryId>`); WARNING desde 80%, EXCEEDED desde 100%
+- Insights: el backend calcula (presupuesto superado, proyección de fin de mes, cambio de proporción vs mes anterior,
+  categoría principal) y Bedrock solo redacta; si Bedrock falla se usan textos de respaldo
+- Web: `npm run dev:web` (http://localhost:5173). URL de la API en `apps/web/.env` como `VITE_API_URL`.
+  React debe ser la MISMA versión exacta en web y móvil (19.3.0, la que exige Expo): con versiones distintas
+  hay dos copias de React en el monorepo y la web falla con "Invalid hook call".
 - Correr Expo desde `apps/mobile` con `npx expo start --tunnel` (WSL)
 
 ## Problemas conocidos
-- `sam deploy` falla con las credenciales de `aws login` (CloudFormation: "S3 Access Denied" / "security token invalid").
-  Para cambios solo de código: `npm run build` en la función + `aws lambda update-function-code`.
-  Para cambios de plantilla: renovar sesión con `aws login` y reintentar `sam deploy`.
-- El stack de CloudFormation tiene un CodeUri anterior al código real de la Lambda; el próximo `sam deploy` exitoso lo sincroniza.
-- Pendiente (P1): registrar varios gastos en una sola frase ("32.000 en gasolina y 18.000 en almuerzo"), usado en el guion de la demo.
+- Runtime nodejs20.x obsoleto (AWS bloquea crear funciones con él desde 2027-02-01): migrar a nodejs24.x después del hackathon.
+- Si `sam deploy` falla con "S3 Access Denied" / "security token invalid": la sesión de `aws login` caducó → `aws login` y reintentar.
+- Presupuestos por voz: solo se guardan si la frase trae categoría y monto juntos ("crea un presupuesto de 200.000 para salud").
+  Si falta algo, Voxa pregunta, pero aún no recuerda la respuesta (el "pending" solo existe para gastos).

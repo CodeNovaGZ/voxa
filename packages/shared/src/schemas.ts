@@ -17,8 +17,22 @@ export type Intent = z.infer<typeof IntentSchema>;
 // Todos los campos opcionales aceptan null porque Claude puede devolver null
 // cuando un campo no aplica para la intención detectada.
 
+// Un gasto tal como lo interpreta Bedrock (los campos pueden faltar si el usuario no los dijo)
+export const ExpenseItemSchema = z.object({
+  amount: z.number().positive().nullable().optional(),
+  currency: z.string().nullable().optional(),
+  category: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  date: z.string().nullable().optional(),
+});
+
+export type ExpenseItem = z.infer<typeof ExpenseItemSchema>;
+
 export const BedrockResponseSchema = z.object({
   intent: IntentSchema,
+  // ADD_EXPENSE: uno o varios gastos ("32.000 en gasolina y 18.000 en almuerzo")
+  expenses: z.array(ExpenseItemSchema).nullable().optional(),
+  // Resto de intenciones (presupuestos): un solo monto/categoría
   amount: z.number().positive().nullable().optional(),
   currency: z.string().nullable().optional().default("COP"),
   category: z.string().nullable().optional(),
@@ -56,6 +70,14 @@ export const TransactionSchema = CreateTransactionSchema.extend({
 
 export type Transaction = z.infer<typeof TransactionSchema>;
 
+// Editar un movimiento: todos los campos son opcionales, pero al menos uno es obligatorio
+export const UpdateTransactionSchema = CreateTransactionSchema.partial().refine(
+  (d) => Object.values(d).some((v) => v !== undefined),
+  { message: "Envía al menos un campo para actualizar" }
+);
+
+export type UpdateTransaction = z.infer<typeof UpdateTransactionSchema>;
+
 // ─── Categoría ────────────────────────────────────────────────────────────────
 
 export const CreateCategorySchema = z.object({
@@ -72,7 +94,19 @@ export const CategorySchema = CreateCategorySchema.extend({
   createdAt: z.string(),
 });
 
-export type Category = z.infer<typeof CategorySchema>;
+export type Category = z.infer<typeof CategorySchema> & { isDefault?: boolean };
+
+export const UpdateCategorySchema = z
+  .object({
+    name: z.string().min(1, { message: "El nombre no puede estar vacío" }).optional(),
+    color: z.string().optional(),
+    icon: z.string().nullable().optional(),
+  })
+  .refine((d) => Object.values(d).some((v) => v !== undefined), {
+    message: "Envía al menos un campo para actualizar",
+  });
+
+export type UpdateCategory = z.infer<typeof UpdateCategorySchema>;
 
 // ─── Presupuesto ──────────────────────────────────────────────────────────────
 
@@ -97,6 +131,25 @@ export const BudgetSchema = CreateBudgetSchema.extend({
 
 export type Budget = z.infer<typeof BudgetSchema>;
 
+export const UpdateBudgetSchema = z.object({
+  limit: z.number().positive({ message: "El límite debe ser mayor a 0" }),
+});
+
+export type UpdateBudget = z.infer<typeof UpdateBudgetSchema>;
+
+// Presupuesto con el gasto del mes ya calculado por el backend
+export interface BudgetStatus {
+  id: string; // = categoryId (un presupuesto mensual por categoría)
+  categoryId: string;
+  limit: number;
+  currency: string;
+  period: "MONTHLY" | "WEEKLY" | "YEARLY";
+  spent: number;
+  remaining: number;
+  percentUsed: number; // 0-100+ (puede pasar de 100)
+  status: "OK" | "WARNING" | "EXCEEDED"; // WARNING desde el 80%
+}
+
 // ─── Insight ──────────────────────────────────────────────────────────────────
 
 export const InsightSchema = z.object({
@@ -115,13 +168,7 @@ export type Insight = z.infer<typeof InsightSchema>;
 // Gasto que Voxa interpretó pero que todavía espera confirmación del usuario.
 // La app lo guarda y lo reenvía con el siguiente mensaje, porque la Lambda
 // no recuerda nada entre una petición y otra.
-export const PendingExpenseSchema = z.object({
-  amount: z.number().positive().nullable().optional(),
-  currency: z.string().nullable().optional(),
-  category: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
-  date: z.string().nullable().optional(),
-});
+export const PendingExpenseSchema = ExpenseItemSchema;
 
 export type PendingExpense = z.infer<typeof PendingExpenseSchema>;
 
@@ -129,8 +176,13 @@ export const ChatMessageSchema = z
   .object({
     message: z.string().default(""),
     userId: z.string().default("001"), // temporal hasta tener Cognito
-    // Gasto pendiente de la pregunta anterior (si lo hay)
-    pending: PendingExpenseSchema.nullable().optional(),
+    // Gastos pendientes de la pregunta anterior (si los hay).
+    // Se acepta también un objeto suelto por compatibilidad con versiones anteriores de la app.
+    pending: z
+      .union([z.array(PendingExpenseSchema).min(1), PendingExpenseSchema])
+      .nullable()
+      .optional()
+      .transform((p) => (p ? (Array.isArray(p) ? p : [p]) : null)),
     // true = el usuario tocó "Confirmar": guardar `pending` sin pasar por Bedrock
     confirm: z.boolean().optional(),
   })

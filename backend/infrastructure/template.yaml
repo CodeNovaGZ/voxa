@@ -109,6 +109,177 @@ Resources:
       LogGroupName: !Sub "/voxa/functions/chat/${Stage}"
       RetentionInDays: 7
 
+  # ── Lambda: Transactions ─────────────────────────────────────────────────────────────
+  TransactionsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "voxa-transactions-${Stage}"
+      CodeUri: ../functions/transactions/dist/
+      Handler: handler.handler
+      Description: CRUD de movimientos
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VoxaTable
+      Events:
+        List:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /transactions
+            Method: GET
+        Create:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /transactions
+            Method: POST
+        Update:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /transactions/{id}
+            Method: PATCH
+        Delete:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /transactions/{id}
+            Method: DELETE
+      LoggingConfig:
+        LogGroup: !Ref TransactionsLogGroup
+
+  TransactionsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/voxa/functions/transactions/${Stage}"
+      RetentionInDays: 7
+
+  # ── Lambda: Categories ─────────────────────────────────────────────────────────────
+  CategoriesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "voxa-categories-${Stage}"
+      CodeUri: ../functions/categories/dist/
+      Handler: handler.handler
+      Description: Categorías predeterminadas y personalizadas
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VoxaTable
+      Events:
+        List:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /categories
+            Method: GET
+        Create:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /categories
+            Method: POST
+        Update:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /categories/{id}
+            Method: PATCH
+      LoggingConfig:
+        LogGroup: !Ref CategoriesLogGroup
+
+  CategoriesLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/voxa/functions/categories/${Stage}"
+      RetentionInDays: 7
+
+  # ── Lambda: Budgets ─────────────────────────────────────────────────────────────
+  BudgetsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "voxa-budgets-${Stage}"
+      CodeUri: ../functions/budgets/dist/
+      Handler: handler.handler
+      Description: Presupuestos mensuales por categoría
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VoxaTable
+      Events:
+        List:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /budgets
+            Method: GET
+        Create:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /budgets
+            Method: POST
+        Update:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /budgets/{id}
+            Method: PATCH
+        Delete:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /budgets/{id}
+            Method: DELETE
+      LoggingConfig:
+        LogGroup: !Ref BudgetsLogGroup
+
+  BudgetsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/voxa/functions/budgets/${Stage}"
+      RetentionInDays: 7
+
+  # ── Lambda: Insights ─────────────────────────────────────────────────────────────
+  InsightsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "voxa-insights-${Stage}"
+      CodeUri: ../functions/insights/dist/
+      Handler: handler.handler
+      Description: Resumen del dashboard e insights explicados con Bedrock
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref VoxaTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                - "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                - "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+      Events:
+        Summary:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /summary
+            Method: GET
+        Insights:
+          Type: Api
+          Properties:
+            RestApiId: !Ref VoxaApi
+            Path: /insights
+            Method: GET
+      LoggingConfig:
+        LogGroup: !Ref InsightsLogGroup
+
+  InsightsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/voxa/functions/insights/${Stage}"
+      RetentionInDays: 7
+
 # ─── Outputs ──────────────────────────────────────────────────────────────────
 Outputs:
   ApiUrl:

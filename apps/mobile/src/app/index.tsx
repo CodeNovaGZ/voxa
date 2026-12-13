@@ -13,10 +13,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useVoice } from '@/hooks/use-voice';
 import { ExpenseCard } from '@/components/expense-card';
 import {
-  confirmExpense,
+  confirmExpenses,
   sendChatMessage,
   type ChatResponse,
   type PendingExpense,
+  type Transaction,
 } from '@/services/api';
 import { say, stopSpeaking } from '@/services/speech';
 
@@ -27,7 +28,7 @@ interface Message {
   text: string;
   sender: 'user' | 'bot';
   // Datos interpretados por la IA (se muestran como tarjeta debajo del mensaje)
-  expense?: PendingExpense;
+  expenses?: PendingExpense[];
   expenseStatus?: ExpenseStatus;
 }
 
@@ -54,7 +55,7 @@ export default function ChatScreen() {
 
   // Gasto que espera confirmación: id del mensaje con la tarjeta + sus datos.
   // Usamos useRef porque lo leemos dentro de callbacks de voz.
-  const pendingRef = useRef<{ messageId: string; expense: PendingExpense } | null>(null);
+  const pendingRef = useRef<{ messageId: string; expenses: PendingExpense[] } | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const addMessage = (message: Omit<Message, 'id'>): string => {
@@ -63,7 +64,7 @@ export default function ChatScreen() {
     return id;
   };
 
-  const setPending = (value: { messageId: string; expense: PendingExpense } | null) => {
+  const setPending = (value: { messageId: string; expenses: PendingExpense[] } | null) => {
     pendingRef.current = value;
     setPendingId(value?.messageId ?? null);
   };
@@ -78,7 +79,7 @@ export default function ChatScreen() {
         m.id !== current.messageId
           ? m
           : how === 'remove'
-            ? { ...m, expense: undefined, expenseStatus: undefined }
+            ? { ...m, expenses: undefined, expenseStatus: undefined }
             : { ...m, expenseStatus: 'cancelled' },
       ),
     );
@@ -88,22 +89,23 @@ export default function ChatScreen() {
   // Decide cómo mostrar la respuesta del backend
   const handleReply = (reply: ChatResponse) => {
     say(reply.message);
-    const data = (reply.data ?? undefined) as PendingExpense | undefined;
-    const isExpense = reply.intent === 'ADD_EXPENSE' && !!data;
+    // El backend responde { expenses: [...] } si espera confirmación,
+    // o { transactions: [...] } si ya guardó.
+    const data = (reply.data ?? {}) as { expenses?: PendingExpense[]; transactions?: Transaction[] };
+    const isExpense = reply.intent === 'ADD_EXPENSE';
 
-    if (isExpense && reply.needs_confirmation) {
-      // Nuevo gasto (o corrección) que espera confirmación
+    if (isExpense && reply.needs_confirmation && data.expenses?.length) {
+      // Gastos nuevos (o corregidos) que esperan confirmación
       closePending('remove');
-      const id = addMessage({ text: reply.message, sender: 'bot', expense: data, expenseStatus: 'pending' });
-      setPending({ messageId: id, expense: data });
-    } else if (isExpense) {
-      // Gasto guardado en DynamoDB
+      const id = addMessage({ text: reply.message, sender: 'bot', expenses: data.expenses, expenseStatus: 'pending' });
+      setPending({ messageId: id, expenses: data.expenses });
+    } else if (isExpense && data.transactions?.length) {
+      // Gastos guardados en DynamoDB (vienen con categoryId en vez de category)
       closePending('remove');
       addMessage({
         text: reply.message,
         sender: 'bot',
-        // El backend devuelve la transacción guardada (categoryId en vez de category)
-        expense: { ...data, category: (data as { categoryId?: string }).categoryId ?? data.category },
+        expenses: data.transactions.map((t) => ({ ...t, category: t.categoryId })),
         expenseStatus: 'saved',
       });
     } else {
@@ -119,7 +121,7 @@ export default function ChatScreen() {
     addMessage({ text, sender: 'user' });
     setIsProcessing(true);
     try {
-      const reply = await sendChatMessage(text, pendingRef.current?.expense);
+      const reply = await sendChatMessage(text, pendingRef.current?.expenses);
       console.log('[CHAT] respuesta:', reply);
       handleReply(reply);
     } catch (err) {
@@ -137,7 +139,7 @@ export default function ChatScreen() {
     if (!current) return;
     setIsProcessing(true);
     try {
-      handleReply(await confirmExpense(current.expense));
+      handleReply(await confirmExpenses(current.expenses));
     } catch (err) {
       const text = errorText(err);
       addMessage({ text, sender: 'bot' });
@@ -194,9 +196,9 @@ export default function ChatScreen() {
             </View>
 
             {/* Datos interpretados por la IA */}
-            {message.expense && message.expenseStatus && (
+            {message.expenses && message.expenseStatus && (
               <ExpenseCard
-                expense={message.expense}
+                expenses={message.expenses}
                 status={message.expenseStatus}
                 showActions={message.id === pendingId}
                 busy={isProcessing}

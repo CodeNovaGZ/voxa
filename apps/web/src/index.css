@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* ─── Tokens de color (claro / oscuro) ────────────────────────────────────────
+   Los componentes usan roles (surface, ink, accent...) en vez de colores fijos,
+   así el modo oscuro solo cambia estos valores. */
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --hover: rgba(11, 11, 11, 0.04);
+
+  --brand: #6366f1; /* índigo de la app móvil: botones y navegación */
+  --brand-ink: #ffffff;
+
+  --series-1: #257de0; /* color de datos (gráficas de una serie) */
+  --series-1-track: #cce3fd;
+  --series-1-wash: rgba(37, 125, 224, 0.1);
+
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --success-text: #006c10;
+  --critical-text: #b42324;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --hover: rgba(255, 255, 255, 0.05);
+
+    --brand: #818cf8;
+    --brand-ink: #0b0b0b;
+
+    --series-1: #338ced;
+    --series-1-track: #0e3d7e;
+    --series-1-wash: rgba(51, 140, 237, 0.14);
+
+    --success-text: #53c556;
+    --critical-text: #eb6263;
+  }
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-grid: var(--grid);
+  --color-axis: var(--axis);
+  --color-line: var(--border);
+  --color-hover: var(--hover);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-series-1: var(--series-1);
+  --color-series-1-track: var(--series-1-track);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-serious: var(--serious);
+  --color-critical: var(--critical);
+  --color-success-text: var(--success-text);
+  --color-critical-text: var(--critical-text);
+}
+
+body {
+  @apply bg-page text-ink font-sans antialiased;
+}
+
+/* Números en columnas alineados */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

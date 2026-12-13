@@ -33,7 +33,7 @@ function formatDate(date?: string | null): string {
 }
 
 interface Props {
-  expense: PendingExpense;
+  expenses: PendingExpense[];
   status: 'pending' | 'saved' | 'cancelled';
   /** Solo la tarjeta pendiente más reciente muestra los botones */
   showActions?: boolean;
@@ -42,25 +42,65 @@ interface Props {
   onCancel?: () => void;
 }
 
-export function ExpenseCard({ expense, status, showActions, busy, onConfirm, onCancel }: Props) {
-  const category = CATEGORIES[expense.category ?? ''] ?? {
-    label: expense.category ?? 'Sin categoría',
-    emoji: '❔',
-  };
+function categoryOf(expense: PendingExpense) {
+  return (
+    CATEGORIES[expense.category ?? ''] ?? {
+      label: expense.category ?? 'Sin categoría',
+      emoji: '❔',
+    }
+  );
+}
+
+export function ExpenseCard({ expenses, status, showActions, busy, onConfirm, onCancel }: Props) {
+  const multiple = expenses.length > 1;
+  const missingAmount = expenses.some((e) => !e.amount);
+  const total = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+  const title =
+    status === 'saved'
+      ? multiple ? `✅ ${expenses.length} gastos registrados` : '✅ Gasto registrado'
+      : status === 'cancelled'
+        ? '✖️ Cancelado'
+        : multiple ? `📝 ${expenses.length} gastos · ¿Es correcto?` : '📝 ¿Es correcto?';
 
   return (
     <View style={[styles.card, status === 'cancelled' && styles.cancelled]}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>
-          {status === 'saved' ? '✅ Gasto registrado' : status === 'cancelled' ? '✖️ Cancelado' : '📝 ¿Es correcto?'}
-        </Text>
+        <Text style={styles.title}>{title}</Text>
       </View>
 
-      <Text style={styles.amount}>{expense.amount ? formatCOP(expense.amount) : 'Monto no indicado'}</Text>
-
-      <Row label="Categoría" value={`${category.emoji} ${category.label}`} />
-      {!!expense.description && <Row label="Descripción" value={expense.description} />}
-      <Row label="Fecha" value={formatDate(expense.date)} />
+      {multiple ? (
+        // Varios gastos: una fila por gasto y el total al final
+        <>
+          {expenses.map((expense, i) => {
+            const category = categoryOf(expense);
+            return (
+              <View key={i} style={[styles.item, i > 0 && styles.itemDivider]}>
+                <View style={styles.itemText}>
+                  <Text style={styles.itemTitle} numberOfLines={1}>
+                    {category.emoji} {expense.description || category.label}
+                  </Text>
+                  <Text style={styles.itemMeta}>
+                    {category.label} · {formatDate(expense.date)}
+                  </Text>
+                </View>
+                <Text style={styles.itemAmount}>{expense.amount ? formatCOP(expense.amount) : '¿Monto?'}</Text>
+              </View>
+            );
+          })}
+          <View style={[styles.row, styles.totalRow]}>
+            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalValue}>{formatCOP(total)}</Text>
+          </View>
+        </>
+      ) : (
+        // Un solo gasto: monto grande y detalle
+        <>
+          <Text style={styles.amount}>{expenses[0]?.amount ? formatCOP(expenses[0].amount) : 'Monto no indicado'}</Text>
+          <Row label="Categoría" value={`${categoryOf(expenses[0]).emoji} ${categoryOf(expenses[0]).label}`} />
+          {!!expenses[0]?.description && <Row label="Descripción" value={expenses[0].description} />}
+          <Row label="Fecha" value={formatDate(expenses[0]?.date)} />
+        </>
+      )}
 
       {status === 'pending' && showActions && (
         <>
@@ -73,16 +113,20 @@ export function ExpenseCard({ expense, status, showActions, busy, onConfirm, onC
                   <Text style={styles.cancelText}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.button, styles.confirmButton, !expense.amount && styles.disabled]}
+                  style={[styles.button, styles.confirmButton, missingAmount && styles.disabled]}
                   onPress={onConfirm}
-                  disabled={!expense.amount}
+                  disabled={missingAmount}
                 >
-                  <Text style={styles.confirmText}>Confirmar</Text>
+                  <Text style={styles.confirmText}>{multiple ? 'Confirmar todos' : 'Confirmar'}</Text>
                 </TouchableOpacity>
               </>
             )}
           </View>
-          <Text style={styles.hint}>O dime qué corregir: “fueron 35.000”, “es transporte”…</Text>
+          <Text style={styles.hint}>
+            {multiple
+              ? 'O dime qué corregir: “el almuerzo fueron 20.000”, “quita el segundo”…'
+              : 'O dime qué corregir: “fueron 35.000”, “es transporte”…'}
+          </Text>
         </>
       )}
     </View>
@@ -131,6 +175,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 6,
+  },
+  itemDivider: {
+    borderTopWidth: 1,
+    borderTopColor: '#f3f4f6',
+  },
+  itemText: {
+    flex: 1,
+  },
+  itemTitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#1f2937',
+  },
+  itemMeta: {
+    fontSize: 12,
+    color: '#6b7280',
+  },
+  itemAmount: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  totalRow: {
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    paddingTop: 8,
+  },
+  totalLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#4b5563',
+  },
+  totalValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1f2937',
   },
   rowLabel: {
     fontSize: 13,

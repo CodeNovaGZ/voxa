@@ -14,6 +14,6 @@
       "@voxa/shared": ["../../../packages/shared/src/index.ts"]
     }
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "../../lib/src/**/*"],
   "exclude": ["node_modules", "dist"]
 }

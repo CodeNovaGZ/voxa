@@ -40,16 +40,16 @@ export interface ChatResponse {
   needs_confirmation: boolean;
 }
 
-/** Envía una frase a Voxa. Si hay un gasto pendiente, va con ella para dar contexto. */
+/** Envía una frase a Voxa. Si hay gastos pendientes, van con ella para dar contexto. */
 export function sendChatMessage(
   message: string,
-  pending?: PendingExpense | null,
+  pending?: PendingExpense[] | null,
 ): Promise<ChatResponse> {
-  return postChat({ message, pending: pending ?? null });
+  return postChat({ message, pending: pending?.length ? pending : null });
 }
 
-/** El usuario tocó "Confirmar": guarda el gasto pendiente tal como está. */
-export function confirmExpense(pending: PendingExpense): Promise<ChatResponse> {
+/** El usuario tocó "Confirmar": guarda los gastos pendientes tal como están. */
+export function confirmExpenses(pending: PendingExpense[]): Promise<ChatResponse> {
   return postChat({ confirm: true, pending });
 }
 

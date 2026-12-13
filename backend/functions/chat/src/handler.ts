@@ -1,7 +1,14 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
-import { ChatMessageSchema, CreateTransactionSchema, PendingExpense } from "@voxa/shared";
+import {
+  ChatMessageSchema,
+  CreateTransaction,
+  CreateTransactionSchema,
+  PendingExpense,
+  Transaction,
+} from "@voxa/shared";
 import { interpretMessage } from "./bedrock";
 import { saveTransaction, getTransactions } from "./dynamodb";
+import { createBudgetFromChat, getBudgetFromChat } from "./budgets";
 
 // ─── Helper: respuesta HTTP estandarizada ─────────────────────────────────────
 
@@ -47,29 +54,47 @@ function formatCOP(value: number): string {
   }).format(value);
 }
 
-// ─── Helper: validar y guardar un gasto ───────────────────────────────────────
+// ─── Helpers: validar y guardar gastos ────────────────────────────────────────
 // Bedrock interpreta; aquí el backend valida con Zod y guarda.
+// Con varios gastos, se validan TODOS antes de guardar alguno: o se guardan
+// todos o ninguno (así no queda un gasto a medias si otro tiene un error).
 
-async function saveExpense(userId: string, expense: PendingExpense) {
-  const parsed = CreateTransactionSchema.safeParse({
-    amount: expense.amount,
-    currency: expense.currency || "COP",
-    type: "EXPENSE",
-    categoryId: expense.category || "OTHER",
-    description: expense.description,
-    date: expense.date || todayString(),
-  });
-
-  if (!parsed.success) {
-    return { ok: false as const, error: parsed.error.issues[0].message };
+function validateExpenses(expenses: PendingExpense[]) {
+  const valid: CreateTransaction[] = [];
+  for (const [i, expense] of expenses.entries()) {
+    const label = expenses.length > 1 ? `El gasto ${i + 1}${expense.description ? ` (${expense.description})` : ""}: ` : "";
+    const parsed = CreateTransactionSchema.safeParse({
+      amount: expense.amount,
+      currency: expense.currency || "COP",
+      type: "EXPENSE",
+      categoryId: expense.category || "OTHER",
+      description: expense.description,
+      date: expense.date || todayString(),
+    });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const text = issue.path[0] === "amount" ? "falta el monto o no es válido." : issue.message;
+      return { ok: false as const, error: label + text };
+    }
+    if (parsed.data.date > todayString()) {
+      return { ok: false as const, error: label + "la fecha no puede ser futura." };
+    }
+    valid.push(parsed.data);
   }
+  return { ok: true as const, valid };
+}
 
-  if (parsed.data.date > todayString()) {
-    return { ok: false as const, error: "La fecha no puede ser futura." };
-  }
+async function saveExpenses(userId: string, expenses: CreateTransaction[]) {
+  const saved = [];
+  for (const expense of expenses) saved.push(await saveTransaction(userId, expense));
+  return saved;
+}
 
-  const saved = await saveTransaction(userId, parsed.data);
-  return { ok: true as const, saved };
+function savedMessage(saved: Transaction[]): string {
+  const total = saved.reduce((s, t) => s + t.amount, 0);
+  return saved.length === 1
+    ? `Listo, registré ${formatCOP(total)}.`
+    : `Listo, registré ${saved.length} gastos por ${formatCOP(total)} en total.`;
 }
 
 // ─── Handler principal ────────────────────────────────────────────────────────
@@ -103,21 +128,22 @@ export const handler = async (
 
     console.log(`[CHAT] userId=${userId} message="${message}" pending=${JSON.stringify(pending ?? null)} confirm=${!!confirm}`);
 
-    // 2a. El usuario tocó "Confirmar": guardamos el gasto pendiente sin pasar por Bedrock
+    // 2a. El usuario tocó "Confirmar": guardamos los gastos pendientes sin pasar por Bedrock
     if (confirm && pending) {
-      const result = await saveExpense(userId, pending);
-      if (!result.ok) {
+      const check = validateExpenses(pending);
+      if (!check.ok) {
         return response(200, {
-          message: `No pude guardarlo: ${result.error}`,
+          message: `No pude guardarlo. ${check.error}`,
           intent: "ADD_EXPENSE",
-          data: pending,
+          data: { expenses: pending },
           needs_confirmation: true,
         });
       }
+      const saved = await saveExpenses(userId, check.valid);
       return response(200, {
-        message: `Listo, registré ${formatCOP(result.saved.amount)}.`,
+        message: savedMessage(saved),
         intent: "ADD_EXPENSE",
-        data: result.saved,
+        data: { transactions: saved },
         needs_confirmation: false,
       });
     }
@@ -130,40 +156,58 @@ export const handler = async (
     // 3. Actuar según la intención detectada
     switch (interpreted.intent) {
       case "ADD_EXPENSE": {
-        // Datos interpretados, con la fecha ya resuelta para mostrarlos en la app
-        const expense: PendingExpense = {
-          amount: interpreted.amount,
-          currency: interpreted.currency || "COP",
-          category: interpreted.category,
-          description: interpreted.description,
-          date: interpreted.date || todayString(),
-        };
+        // Gastos interpretados (uno o varios), con la fecha ya resuelta para mostrarlos en la app.
+        // Si el modelo usó el formato antiguo (campos sueltos), lo convertimos en una lista.
+        const items = interpreted.expenses?.length
+          ? interpreted.expenses
+          : [{ amount: interpreted.amount, currency: interpreted.currency, category: interpreted.category, description: interpreted.description, date: interpreted.date }];
+        const expenses: PendingExpense[] = items.map((e) => ({
+          amount: e.amount ?? null,
+          currency: e.currency || "COP",
+          category: e.category ?? null,
+          description: e.description ?? null,
+          date: e.date || todayString(),
+        }));
 
-        // Si falta información o hay ambigüedad, pedir confirmación
-        if (interpreted.needs_confirmation || !interpreted.amount) {
+        // ¿Hay que preguntar antes de guardar?
+        // - el modelo lo pide (ambigüedad), o falta algún monto, o
+        // - son varios gastos y es la PRIMERA vez que se interpretan (si el usuario ya está
+        //   respondiendo a la confirmación, `pending` existe y no volvemos a preguntar).
+        const firstTimeMultiple = expenses.length > 1 && !pending?.length;
+        const mustAsk = interpreted.needs_confirmation || firstTimeMultiple || expenses.some((e) => !e.amount);
+
+        if (mustAsk) {
+          // Si el backend decide preguntar y el modelo no, el mensaje del modelo podría decir
+          // "registrado": lo reemplazamos por un resumen escrito por el backend.
+          const summary = expenses
+            .map((e) => `${e.amount ? formatCOP(e.amount) : "sin monto"}${e.description ? ` en ${e.description.toLowerCase()}` : ""}`)
+            .join(" y ");
+          const message = interpreted.needs_confirmation
+            ? interpreted.response_message
+            : `Entendí ${expenses.length === 1 ? "un gasto" : `${expenses.length} gastos`}: ${summary}. ¿Los registro?`;
           return response(200, {
-            message: interpreted.response_message,
+            message,
             intent: interpreted.intent,
-            data: expense,
+            data: { expenses },
             needs_confirmation: true,
           });
         }
 
-        const result = await saveExpense(userId, expense);
-
-        if (!result.ok) {
+        const check = validateExpenses(expenses);
+        if (!check.ok) {
           return response(200, {
-            message: `Necesito más información. ${result.error}`,
+            message: `Necesito más información. ${check.error}`,
             intent: interpreted.intent,
-            data: expense,
+            data: { expenses },
             needs_confirmation: true,
           });
         }
 
+        const saved = await saveExpenses(userId, check.valid);
         return response(200, {
           message: interpreted.response_message,
           intent: interpreted.intent,
-          data: result.saved,
+          data: { transactions: saved },
           needs_confirmation: false,
         });
       }
@@ -188,22 +232,25 @@ export const handler = async (
       }
 
       case "GET_BUDGET": {
-        // Por ahora devolvemos un mensaje informativo hasta tener presupuestos
+        // Números reales calculados por el backend (nunca por la IA)
+        const result = await getBudgetFromChat(userId, interpreted);
         return response(200, {
-          message:
-            "Aún no tienes presupuestos configurados. Puedes crear uno diciéndome: 'Crea un presupuesto de 300.000 pesos para alimentación'.",
+          message: result.message,
           intent: interpreted.intent,
-          data: null,
+          data: result.data,
           needs_confirmation: false,
         });
       }
 
       case "CREATE_BUDGET": {
+        // El backend guarda y LUEGO redacta la respuesta: Voxa nunca dice
+        // "creé el presupuesto" si no quedó guardado.
+        const result = await createBudgetFromChat(userId, interpreted);
         return response(200, {
-          message: interpreted.response_message,
+          message: result.message,
           intent: interpreted.intent,
-          data: interpreted,
-          needs_confirmation: true,
+          data: result.data,
+          needs_confirmation: !result.saved,
         });
       }
 
