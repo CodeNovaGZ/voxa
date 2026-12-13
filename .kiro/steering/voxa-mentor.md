@@ -82,8 +82,8 @@ de esta fase, junto con los íconos del rediseño).
 - [x] Móvil: grupo (auth) con login/registro/verificar (Rufo + tokens); chat protegido (`Stack.Protected`); Bearer + renovación; cerrar sesión
 - [x] Web: /login, /registro, /verificar; rutas protegidas; token en lib/api.ts; cerrar sesión en la barra lateral
 - [x] Pruebas API: 401 sin token (con CORS), renovación de token, dos cuentas aisladas, chat con token
-- [ ] Pruebas Maicol: misma cuenta en móvil y web; gasto por voz visible en el panel
-- [ ] Compilación EAS (development + preview) con expo-secure-store e íconos; APK preview en Android
+- [x] Pruebas Maicol: misma cuenta en móvil y web; gasto por voz visible en el panel
+- [x] Compilación EAS development (SecureStore + íconos) probada en Android; preview lanzada al cerrar la fase
 Cliente de Cognito compartido: `packages/auth` (`@voxa/auth`, solo fetch). Sesión: web en localStorage;
 móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar sesión al abrir la app).
 
