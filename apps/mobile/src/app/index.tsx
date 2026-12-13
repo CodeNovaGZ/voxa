@@ -14,6 +14,7 @@ import {
   confirmExpenses,
   sendChatMessage,
   type ChatResponse,
+  type PendingBudget,
   type PendingExpense,
   type Transaction,
 } from '@/services/api';
@@ -79,6 +80,8 @@ export default function ChatScreen() {
   // Usamos useRef porque lo leemos dentro de callbacks de voz.
   const pendingRef = useRef<{ messageId: string; expenses: PendingExpense[] } | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  // Presupuesto a medias (Voxa preguntó la categoría o el monto); va con la siguiente frase
+  const pendingBudgetRef = useRef<PendingBudget | null>(null);
 
   const addMessage = (message: Omit<Message, 'id'>): string => {
     const id = newId();
@@ -113,7 +116,14 @@ export default function ChatScreen() {
     say(reply.message);
     // El backend responde { expenses: [...] } si espera confirmación,
     // o { transactions: [...] } si ya guardó.
-    const data = (reply.data ?? {}) as { expenses?: PendingExpense[]; transactions?: Transaction[] };
+    const data = (reply.data ?? {}) as {
+      expenses?: PendingExpense[];
+      transactions?: Transaction[];
+      pendingBudget?: PendingBudget;
+    };
+    // Solo se recuerda el presupuesto mientras Voxa siga preguntando por él
+    pendingBudgetRef.current =
+      reply.intent === 'CREATE_BUDGET' && reply.needs_confirmation ? (data.pendingBudget ?? null) : null;
     const isExpense = reply.intent === 'ADD_EXPENSE';
     const saved = !!data.transactions?.length && (isExpense || reply.intent === 'UPDATE_EXPENSE');
     setLastMood(saved ? 'celebrando' : 'neutral');
@@ -154,7 +164,7 @@ export default function ChatScreen() {
     addMessage({ text, sender: 'user' });
     setIsProcessing(true);
     try {
-      const reply = await sendChatMessage(text, pendingRef.current?.expenses);
+      const reply = await sendChatMessage(text, pendingRef.current?.expenses, pendingBudgetRef.current);
       console.log('[CHAT] respuesta:', reply);
       handleReply(reply);
     } catch (err) {

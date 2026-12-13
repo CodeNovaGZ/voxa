@@ -177,6 +177,14 @@ export const PendingExpenseSchema = ExpenseItemSchema;
 
 export type PendingExpense = z.infer<typeof PendingExpenseSchema>;
 
+// Presupuesto a medias: Voxa preguntó por la categoría o el monto que faltaba
+export const PendingBudgetSchema = z.object({
+  amount: z.number().positive().nullable().optional(),
+  category: z.string().nullable().optional(),
+});
+
+export type PendingBudget = z.infer<typeof PendingBudgetSchema>;
+
 export const ChatMessageSchema = z
   .object({
     message: z.string().default(""),
@@ -187,6 +195,8 @@ export const ChatMessageSchema = z
       .nullable()
       .optional()
       .transform((p) => (p ? (Array.isArray(p) ? p : [p]) : null)),
+    // Presupuesto pendiente de la pregunta anterior ("¿para qué categoría?")
+    pendingBudget: PendingBudgetSchema.nullable().optional(),
     // true = el usuario tocó "Confirmar": guardar `pending` sin pasar por Bedrock
     confirm: z.boolean().optional(),
   })

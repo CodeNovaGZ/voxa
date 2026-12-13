@@ -539,7 +539,7 @@ la autenticación, sin agregar funciones nuevas.
 
 **Errores conocidos:**
 
--   [ ] Presupuestos por voz: si falta la categoría o el monto, Voxa pregunta pero no recuerda
+-   [x] Presupuestos por voz: si falta la categoría o el monto, Voxa pregunta pero no recuerda
     la respuesta (el `pending` solo existe para gastos). Agregar el pendiente de presupuesto.
 -   [ ] Verificar que un gasto registrado por voz se refleje en el dashboard (pendiente del Día 3).
 -   [ ] Escribir siempre "Voxa" con V: el reconocimiento de voz en español no distingue V de B y

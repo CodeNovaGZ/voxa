@@ -1,6 +1,6 @@
 // Presupuestos por voz. Usa el mismo código compartido que el panel web
 // (backend/lib), así la app y el panel ven exactamente los mismos datos.
-import { BedrockResponse } from "@voxa/shared";
+import { BedrockResponse, PendingBudget } from "@voxa/shared";
 import { getBudget, putBudget } from "../../../lib/src/db";
 import { listBudgetStatus } from "../../../lib/src/budgets";
 import { listCategories } from "../../../lib/src/categories";
@@ -8,19 +8,27 @@ import { currentMonth } from "../../../lib/src/dates";
 
 const cop = (n: number) => "$" + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-/** Crea (o actualiza) el presupuesto mensual de una categoría y devuelve el mensaje para el usuario. */
-export async function createBudgetFromChat(userId: string, interpreted: BedrockResponse) {
+/**
+ * Crea (o actualiza) el presupuesto mensual de una categoría y devuelve el mensaje para el usuario.
+ * `pending` = lo que ya se sabía de la pregunta anterior (si el usuario solo dijo la categoría o el monto).
+ */
+export async function createBudgetFromChat(userId: string, interpreted: BedrockResponse, pending?: PendingBudget | null) {
   const categories = await listCategories(userId);
-  const category = categories.find((c) => c.id === interpreted.category);
+  // Lo nuevo manda; lo que falta sale del presupuesto pendiente
+  const amount = interpreted.amount ?? pending?.amount ?? null;
+  const category = categories.find((c) => c.id === (interpreted.category ?? pending?.category));
 
-  // Falta información: el backend pregunta en lugar de inventar
-  if (!interpreted.amount || interpreted.amount <= 0 || !category) {
+  // Falta información: el backend pregunta en lugar de inventar, y devuelve lo que ya sabe
+  // para que la app lo reenvíe con la respuesta del usuario
+  if (!amount || amount <= 0 || !category) {
     return {
       saved: false,
       message: !category
-        ? "¿Para qué categoría quieres el presupuesto? Por ejemplo: alimentación, transporte o entretenimiento."
+        ? amount
+          ? `¿Para qué categoría es el presupuesto de ${cop(amount)}? Por ejemplo: alimentación, transporte o entretenimiento.`
+          : "¿Para qué categoría quieres el presupuesto? Por ejemplo: alimentación, transporte o entretenimiento."
         : `¿De cuánto quieres el presupuesto mensual para ${category.name.toLowerCase()}?`,
-      data: null,
+      data: { pendingBudget: { amount: amount && amount > 0 ? amount : null, category: category?.id ?? null } },
     };
   }
 
@@ -30,7 +38,7 @@ export async function createBudgetFromChat(userId: string, interpreted: BedrockR
     id: category.id,
     userId,
     categoryId: category.id,
-    limit: interpreted.amount,
+    limit: amount,
     currency: "COP",
     period: "MONTHLY",
     createdAt: existing?.createdAt ?? now,

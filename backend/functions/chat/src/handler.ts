@@ -113,9 +113,9 @@ export const handler = async (
       });
     }
 
-    const { message, pending, confirm } = validation.data;
+    const { message, pending, pendingBudget, confirm } = validation.data;
 
-    console.log(`[CHAT] userId=${userId} message="${message}" pending=${JSON.stringify(pending ?? null)} confirm=${!!confirm}`);
+    console.log(`[CHAT] userId=${userId} message="${message}" pending=${JSON.stringify(pending ?? null)} pendingBudget=${JSON.stringify(pendingBudget ?? null)} confirm=${!!confirm}`);
 
     // 2a. El usuario tocó "Confirmar": guardamos los gastos pendientes sin pasar por Bedrock
     if (confirm && pending) {
@@ -138,7 +138,7 @@ export const handler = async (
     }
 
     // 2b. Enviar el mensaje (y el gasto pendiente, si hay) a Bedrock para interpretarlo
-    const interpreted = await interpretMessage(message, { today: todayString(), pending });
+    const interpreted = await interpretMessage(message, { today: todayString(), pending, pendingBudget });
 
     console.log(`[CHAT] intent=${interpreted.intent}`, interpreted);
 
@@ -226,7 +226,7 @@ export const handler = async (
       case "CREATE_BUDGET": {
         // El backend guarda y LUEGO redacta la respuesta: Voxa nunca dice
         // "creé el presupuesto" si no quedó guardado.
-        const result = await createBudgetFromChat(userId, interpreted);
+        const result = await createBudgetFromChat(userId, interpreted, pendingBudget);
         return response(200, {
           message: result.message,
           intent: interpreted.intent,

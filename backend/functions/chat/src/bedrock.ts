@@ -2,7 +2,7 @@ import {
   BedrockRuntimeClient,
   InvokeModelCommand,
 } from "@aws-sdk/client-bedrock-runtime";
-import { BedrockResponse, BedrockResponseSchema, PendingExpense } from "@voxa/shared";
+import { BedrockResponse, BedrockResponseSchema, PendingBudget, PendingExpense } from "@voxa/shared";
 
 const client = new BedrockRuntimeClient({ region: process.env.AWS_REGION || "us-east-2" });
 
@@ -55,6 +55,15 @@ Si el mensaje incluye "Gastos pendientes de confirmar", el usuario está respond
 - Si quita uno ("el almuerzo no", "quita el segundo"): devuelve los gastos restantes.
 - Si cancela todo ("no", "cancela", "olvídalo"): devuelve intent UNKNOWN y un response_message que diga que no se guardó nada.
 - Si habla de algo distinto, ignora los pendientes y responde a su nuevo mensaje.
+
+PRESUPUESTO PENDIENTE:
+Si el mensaje incluye "Presupuesto pendiente", le preguntaste por la categoría o el monto que faltaba
+para crear un presupuesto, y el usuario está respondiendo:
+- Si responde con un monto ("300 mil", "de 500.000") o una categoría ("comida", "para transporte"):
+  devuelve CREATE_BUDGET con amount y category, completando con los datos del presupuesto pendiente
+  (NO es ADD_EXPENSE: no está registrando un gasto).
+- Si cancela ("no", "olvídalo", "déjalo así"): devuelve intent UNKNOWN y un response_message que diga que no se creó.
+- Si habla de algo distinto, ignora el pendiente y responde a su nuevo mensaje.
 
 FORMATO DE RESPUESTA (ejemplo con dos gastos):
 {
@@ -109,12 +118,14 @@ function buildSystemPrompt(today: string): string {
 
 export async function interpretMessage(
   userMessage: string,
-  context: { today: string; pending?: PendingExpense[] | null }
+  context: { today: string; pending?: PendingExpense[] | null; pendingBudget?: PendingBudget | null }
 ): Promise<BedrockResponse> {
-  // Si hay gastos pendientes, se los mostramos al modelo junto al mensaje
+  // Si hay gastos o un presupuesto pendientes, se los mostramos al modelo junto al mensaje
   const content = context.pending?.length
     ? `Gastos pendientes de confirmar: ${JSON.stringify(context.pending)}\n\nMensaje del usuario: ${userMessage}`
-    : userMessage;
+    : context.pendingBudget
+      ? `Presupuesto pendiente (faltan datos): ${JSON.stringify(context.pendingBudget)}\n\nMensaje del usuario: ${userMessage}`
+      : userMessage;
 
   const messages = [{ role: "user" as const, content }];
 

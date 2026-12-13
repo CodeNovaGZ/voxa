@@ -88,7 +88,7 @@ Cliente de Cognito compartido: `packages/auth` (`@voxa/auth`, solo fetch). Sesi�
 móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar sesión al abrir la app).
 
 ## Fase de fixes (después de la autenticación, antes del Día 4)
-- [ ] Presupuesto por voz sin categoría/monto: recordar la respuesta (pending de presupuesto)
+- [x] Presupuesto por voz sin categoría/monto: `pendingBudget` (backend lo devuelve, la app lo reenvía, Bedrock lo completa)
 - [ ] Verificar que un gasto por voz se refleje en el dashboard
 - [ ] "Voxa" siempre con V: pista `contextualStrings: ['Voxa']` en el reconocedor + corregir "Boxa"/"Bosa" en la transcripción (en vivo y final) antes de mostrar y enviar
 - [ ] Saludo con nombre "Hola, <nombre>, soy Voxa.": pedir nombre en el registro (atributo `name` de Cognito, viene en el idToken); sin nombre → "Hola, soy Voxa."
