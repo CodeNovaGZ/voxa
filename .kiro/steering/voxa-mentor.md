@@ -135,7 +135,7 @@ Reglas: un fix a la vez con su prueba; nada de funciones nuevas; repetir la demo
 - Correr Expo desde `apps/mobile` con `npx expo start --tunnel` (WSL)
 
 ## Problemas conocidos
-- Runtime nodejs20.x obsoleto (AWS bloquea crear funciones con él desde 2027-02-01): migrar a nodejs24.x después del hackathon.
+- Runtime: migrado de nodejs20.x (obsoleto) a nodejs24.x en la fase de fixes.
 - Si `sam deploy` falla con "S3 Access Denied" / "security token invalid": la sesión de `aws login` caducó → `aws login` y reintentar.
 - Presupuestos por voz: solo se guardan si la frase trae categoría y monto juntos ("crea un presupuesto de 200.000 para salud").
   Si falta algo, Voxa pregunta, pero aún no recuerda la respuesta (el "pending" solo existe para gastos).
