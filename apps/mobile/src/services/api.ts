@@ -1,5 +1,7 @@
 // Cliente de la API de Voxa (API Gateway → Lambda → Bedrock/DynamoDB).
 // La URL viene de .env: Expo solo expone al código las variables que empiezan con EXPO_PUBLIC_.
+import { auth } from '@/services/auth';
+
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 // Bedrock puede tardar unos segundos; si pasan 30 s, cancelamos.
@@ -58,16 +60,26 @@ async function postChat(payload: Record<string, unknown>): Promise<ChatResponse>
     throw new Error('Falta EXPO_PUBLIC_API_URL en apps/mobile/.env');
   }
 
+  // Token de la sesión (se renueva solo si está por vencer)
+  const token = await auth.getIdToken();
+  if (!token) throw new Error('Tu sesión terminó. Inicia sesión de nuevo.');
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
     const res = await fetch(`${API_URL}/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
+
+    if (res.status === 401) {
+      // El token ya no sirve: cerramos la sesión y la app vuelve al inicio de sesión
+      await auth.signOut();
+      throw new Error('Tu sesión terminó. Inicia sesión de nuevo.');
+    }
 
     const body = await res.json();
 

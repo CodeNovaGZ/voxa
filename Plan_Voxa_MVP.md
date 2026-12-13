@@ -546,6 +546,20 @@ la autenticación, sin agregar funciones nuevas.
     puede transcribir "Boxa" o "Bosa". Darle "Voxa" como pista al reconocedor (`contextualStrings`
     en `expo-speech-recognition`) y corregir la transcripción antes de mostrarla y enviarla
     (también en la transcripción en vivo). Detalle pequeño, pero se nota en la demo.
+-   [ ] Saludo con nombre: "Hola, Maicol, soy Voxa." en el inicio del chat (y en el panel web).
+    Hoy el registro solo pide correo, así que hay que pedir el nombre al crear la cuenta
+    (atributo estándar `name` de Cognito, que llega dentro del idToken) y guardarlo en la sesión.
+    Si una cuenta no tiene nombre (las creadas antes), usar "Hola, soy Voxa." como ahora.
+-   [ ] Web: menú de navegación más original, menos clásico. Hoy es la barra lateral típica
+    de panel (logo arriba, lista de enlaces con ícono, cuenta abajo). Proponer una navegación
+    con la identidad de Rufo (por ejemplo, un riel compacto o una barra flotante) que funcione
+    con teclado, en celular y en modo oscuro, sin perder claridad sobre en qué página estás.
+-   [ ] Botón para cambiar el tema (claro, oscuro o el del sistema) en la app y en la web.
+    Hoy el tema sigue solo al sistema. Web: `tokens.css` usa `prefers-color-scheme`, así que
+    `build-css.mjs` debe generar también `[data-theme="dark"]`/`[data-theme="light"]` y guardar
+    la elección en `localStorage` (aplicarla antes de pintar para que no parpadee). Móvil:
+    `Appearance.setColorScheme()` y guardar la elección (SecureStore, tras la compilación EAS).
+    Por defecto, "Sistema".
 -   [ ] Migrar el runtime de las Lambdas de `nodejs20.x` (obsoleto) a `nodejs24.x`.
 -   [ ] Web: reemplazar `confirm()` y `alert()` del navegador por el modal de Voxa al eliminar.
 -   [ ] Web: dividir el bundle (más de 500 kB): cargar las gráficas solo en las páginas que las usan.

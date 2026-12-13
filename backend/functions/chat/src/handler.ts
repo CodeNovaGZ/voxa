@@ -8,6 +8,8 @@ import {
 } from "@voxa/shared";
 import { interpretMessage } from "./bedrock";
 import { createTransaction } from "../../../lib/src/db";
+import { userIdFrom } from "../../../lib/src/auth";
+import { HttpError } from "../../../lib/src/http";
 import { todayString } from "../../../lib/src/dates";
 import { queryExpenses, updateExpenseFromChat } from "./expenses";
 import { createBudgetFromChat, getBudgetFromChat } from "./budgets";
@@ -93,6 +95,9 @@ export const handler = async (
   }
 
   try {
+    // 0. Usuario autenticado: sale del token de Cognito, nunca del body
+    const userId = userIdFrom(event);
+
     // 1. Parsear y validar el body de la petición
     if (!event.body) {
       return response(400, { error: "El body es requerido" });
@@ -108,7 +113,7 @@ export const handler = async (
       });
     }
 
-    const { message, userId, pending, confirm } = validation.data;
+    const { message, pending, confirm } = validation.data;
 
     console.log(`[CHAT] userId=${userId} message="${message}" pending=${JSON.stringify(pending ?? null)} confirm=${!!confirm}`);
 
@@ -252,6 +257,9 @@ export const handler = async (
       }
     }
   } catch (error) {
+    if (error instanceof HttpError) {
+      return response(error.status, { error: error.message });
+    }
     console.error("[CHAT] Error:", error);
 
     // Nunca exponer detalles del error al cliente
