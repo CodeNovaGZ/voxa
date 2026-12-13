@@ -89,12 +89,12 @@ móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar ses
 
 ## Fase de fixes (después de la autenticación, antes del Día 4)
 - [x] Presupuesto por voz sin categoría/monto: `pendingBudget` (backend lo devuelve, la app lo reenvía, Bedrock lo completa)
-- [ ] Verificar que un gasto por voz se refleje en el dashboard
+- [x] Verificar que un gasto por voz se refleje en el dashboard
 - [x] "Voxa" siempre con V (`services/voxa-name.ts`; "Bosa" solo al llamar a Voxa, porque es una localidad de Bogotá): pista `contextualStrings: ['Voxa']` en el reconocedor + corregir "Boxa"/"Bosa" en la transcripción (en vivo y final) antes de mostrar y enviar
 - [x] Saludo con nombre "Hola, <nombre>, soy Voxa." (móvil; en la web "Hola, <nombre>" en el dashboard y nombre en la barra lateral): pedir nombre en el registro (atributo `name` de Cognito, viene en el idToken); sin nombre → "Hola, soy Voxa."
 - [ ] Web: menú de navegación más original y menos clásico (hoy es la barra lateral típica); con la identidad de Rufo, accesible con teclado, celular y modo oscuro
 - [ ] Botón de tema (claro / oscuro / sistema) en app y web: web con `[data-theme]` en tokens.css + localStorage sin parpadeo; móvil con `Appearance.setColorScheme()` + SecureStore
-- [ ] Lambdas nodejs20.x → nodejs24.x
+- [x] Lambdas nodejs20.x → nodejs24.x (desplegado, las 5 responden)
 - [x] Web: modal de Voxa en vez de confirm()/alert() (`ConfirmDialog` en ui.tsx)
 - [ ] Web: dividir bundle (>500 kB, Recharts); avisos de lint
 - [ ] Repo: decidir sobre `.expo/` y `tsconfig.json` de la raíz
@@ -105,7 +105,7 @@ Reglas: un fix a la vez con su prueba; nada de funciones nuevas; repetir la demo
 - Tabla DynamoDB: `Voxa-Main-dev` (single-table design, PK `USER#<id>`, SK `TRANSACTION#<fecha>#<uuid>`)
 - Región AWS: us-east-2 (Ohio)
 - Modelo Bedrock: Claude Haiku 4.5 (inference profile `us.anthropic.claude-haiku-4-5-20251001-v1:0`)
-- Lambda runtime: Node.js 20.x
+- Lambda runtime: Node.js 24.x (esbuild --target=node24)
 - Cognito: User Pool `us-east-2_kCHJHLCof`, App Client `5lthk2bkm2308mgmal52cuir4q` (sin secreto, USER_PASSWORD_AUTH + REFRESH_TOKEN_AUTH);
   idToken 1 h, refresh 30 días. Las apps envían `Authorization: Bearer <idToken>`; las Lambdas leen el `sub` con `userIdFrom(event)`
 - IaC: AWS SAM (stack `voxa-dev`)

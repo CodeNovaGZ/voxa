@@ -13,7 +13,7 @@ Parameters:
 # ─── Configuración global de todas las funciones Lambda ──────────────────────
 Globals:
   Function:
-    Runtime: nodejs20.x
+    Runtime: nodejs24.x
     Architectures: [x86_64]
     Timeout: 30
     MemorySize: 256

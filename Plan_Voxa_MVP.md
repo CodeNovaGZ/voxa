@@ -541,7 +541,7 @@ la autenticación, sin agregar funciones nuevas.
 
 -   [x] Presupuestos por voz: si falta la categoría o el monto, Voxa pregunta pero no recuerda
     la respuesta (el `pending` solo existe para gastos). Agregar el pendiente de presupuesto.
--   [ ] Verificar que un gasto registrado por voz se refleje en el dashboard (pendiente del Día 3).
+-   [x] Verificar que un gasto registrado por voz se refleje en el dashboard (pendiente del Día 3).
 -   [x] Escribir siempre "Voxa" con V: el reconocimiento de voz en español no distingue V de B y
     puede transcribir "Boxa" o "Bosa". Darle "Voxa" como pista al reconocedor (`contextualStrings`
     en `expo-speech-recognition`) y corregir la transcripción antes de mostrarla y enviarla
@@ -560,7 +560,7 @@ la autenticación, sin agregar funciones nuevas.
     la elección en `localStorage` (aplicarla antes de pintar para que no parpadee). Móvil:
     `Appearance.setColorScheme()` y guardar la elección (SecureStore, tras la compilación EAS).
     Por defecto, "Sistema".
--   [ ] Migrar el runtime de las Lambdas de `nodejs20.x` (obsoleto) a `nodejs24.x`.
+-   [x] Migrar el runtime de las Lambdas de `nodejs20.x` (obsoleto) a `nodejs24.x`.
 -   [x] Web: reemplazar `confirm()` y `alert()` del navegador por el modal de Voxa al eliminar.
 -   [ ] Web: dividir el bundle (más de 500 kB): cargar las gráficas solo en las páginas que las usan.
 -   [ ] Web: resolver los avisos de lint (`set-state-in-effect` en `useApi`,
