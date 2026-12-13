@@ -542,7 +542,7 @@ la autenticación, sin agregar funciones nuevas.
 -   [x] Presupuestos por voz: si falta la categoría o el monto, Voxa pregunta pero no recuerda
     la respuesta (el `pending` solo existe para gastos). Agregar el pendiente de presupuesto.
 -   [ ] Verificar que un gasto registrado por voz se refleje en el dashboard (pendiente del Día 3).
--   [ ] Escribir siempre "Voxa" con V: el reconocimiento de voz en español no distingue V de B y
+-   [x] Escribir siempre "Voxa" con V: el reconocimiento de voz en español no distingue V de B y
     puede transcribir "Boxa" o "Bosa". Darle "Voxa" como pista al reconocedor (`contextualStrings`
     en `expo-speech-recognition`) y corregir la transcripción antes de mostrarla y enviarla
     (también en la transcripción en vivo). Detalle pequeño, pero se nota en la demo.
