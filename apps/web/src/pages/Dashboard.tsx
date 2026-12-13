@@ -1,5 +1,7 @@
 import { Link } from 'react-router'
+import { firstName } from '@voxa/auth'
 import { api } from '../lib/api'
+import { useSession } from '../lib/auth'
 import { cop, longDate, monthName } from '../lib/format'
 import { useApi, useMonth } from '../lib/hooks'
 import { BudgetMeter } from '../components/BudgetMeter'
@@ -14,6 +16,8 @@ import { Card, cardLinkClass, Empty, ErrorBox, Loading, MonthPicker, PageHeader,
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export function Dashboard() {
+  const name = firstName(useSession())
+  const greeting = name ? `Hola, ${name}` : 'Dashboard'
   const [month, setMonth] = useMonth()
   const summary = useApi(() => api.summary(month), [month])
   const insights = useApi(() => api.insights(month), [month])
@@ -26,7 +30,7 @@ export function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Tu resumen financiero del mes">
+      <PageHeader title={greeting} subtitle="Tu resumen financiero del mes">
         <MonthPicker month={month} onChange={setMonth} />
       </PageHeader>
 

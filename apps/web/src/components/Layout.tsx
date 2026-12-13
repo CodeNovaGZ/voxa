@@ -43,8 +43,9 @@ export function Layout() {
 
         {/* Cuenta: abajo en escritorio, al final de la fila en móvil */}
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-line px-5 py-3 md:py-4">
-          <span className="min-w-0 truncate text-xs text-ink-2" title={session?.email}>
-            {session?.email}
+          <span className="min-w-0" title={session?.email}>
+            {session?.name && <span className="block truncate text-sm font-medium text-ink">{session.name}</span>}
+            <span className="block truncate text-xs text-ink-2">{session?.email}</span>
           </span>
           <button
             onClick={() => auth.signOut()}

@@ -20,6 +20,7 @@ import {
 } from '@/services/api';
 import { say, stopSpeaking, useIsSpeaking } from '@/services/speech';
 import { auth, useSession } from '@/services/auth';
+import { firstName } from '@voxa/auth';
 
 type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'cancelled';
 
@@ -257,7 +258,7 @@ export default function ChatScreen() {
         // Baja automáticamente al último mensaje
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
-        <Intro />
+        <Intro name={firstName(session)} />
 
         {messages.map((message) => {
           const isUser = message.sender === 'user';
@@ -303,14 +304,14 @@ export default function ChatScreen() {
 }
 
 /** Bienvenida: quién es Voxa y qué le puedes decir. */
-function Intro() {
+function Intro({ name }: { name: string | null }) {
   const { c } = useTheme();
   return (
     <View style={styles.intro}>
       <View style={styles.introHead}>
         <Rufo mood="completo" size={72} decorative />
         <View style={styles.introText}>
-          <AppText variant="title">Hola, soy Voxa.</AppText>
+          <AppText variant="title">{name ? `Hola, ${name}, soy Voxa.` : 'Hola, soy Voxa.'}</AppText>
           <AppText color="ink2">Cuéntame tus gastos o pregúntame por tu plata.</AppText>
         </View>
       </View>

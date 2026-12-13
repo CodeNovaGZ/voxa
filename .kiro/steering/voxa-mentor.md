@@ -91,7 +91,7 @@ móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar ses
 - [x] Presupuesto por voz sin categoría/monto: `pendingBudget` (backend lo devuelve, la app lo reenvía, Bedrock lo completa)
 - [ ] Verificar que un gasto por voz se refleje en el dashboard
 - [x] "Voxa" siempre con V (`services/voxa-name.ts`; "Bosa" solo al llamar a Voxa, porque es una localidad de Bogotá): pista `contextualStrings: ['Voxa']` en el reconocedor + corregir "Boxa"/"Bosa" en la transcripción (en vivo y final) antes de mostrar y enviar
-- [ ] Saludo con nombre "Hola, <nombre>, soy Voxa.": pedir nombre en el registro (atributo `name` de Cognito, viene en el idToken); sin nombre → "Hola, soy Voxa."
+- [x] Saludo con nombre "Hola, <nombre>, soy Voxa." (móvil; en la web "Hola, <nombre>" en el dashboard y nombre en la barra lateral): pedir nombre en el registro (atributo `name` de Cognito, viene en el idToken); sin nombre → "Hola, soy Voxa."
 - [ ] Web: menú de navegación más original y menos clásico (hoy es la barra lateral típica); con la identidad de Rufo, accesible con teclado, celular y modo oscuro
 - [ ] Botón de tema (claro / oscuro / sistema) en app y web: web con `[data-theme]` en tokens.css + localStorage sin parpadeo; móvil con `Appearance.setColorScheme()` + SecureStore
 - [ ] Lambdas nodejs20.x → nodejs24.x

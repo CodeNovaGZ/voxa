@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { AuthError, isEmail, passwordProblem } from '@voxa/auth'
+import { AuthError, isEmail, nameProblem, passwordProblem } from '@voxa/auth'
 import { auth } from '../lib/auth'
 import { Rufo, type RufoMood } from '../components/Rufo'
 import { Button, Field, FormError, inputClass } from '../components/ui'
@@ -97,6 +97,7 @@ export function Login() {
 
 export function Register() {
   const navigate = useNavigate()
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -104,13 +105,15 @@ export function Register() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    const badName = nameProblem(name)
+    if (badName) return setError(badName)
     if (!isEmail(email)) return setError('Escribe un correo válido.')
     const problem = passwordProblem(password)
     if (problem) return setError(problem)
     setBusy(true)
     setError(null)
     try {
-      await auth.signUp(email, password)
+      await auth.signUp(name, email, password)
       // La contraseña viaja en memoria a la página del código, para entrar solo al activar
       navigate(`/verificar?email=${encodeURIComponent(email)}`, { state: { password } })
     } catch (err) {
@@ -127,8 +130,11 @@ export function Register() {
       footer={<>¿Ya tienes cuenta? <Link to="/login" className={linkClass}>Inicia sesión</Link></>}
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
+        <Field label="Nombre" hint="Así te saludará Voxa.">
+          <input className={inputClass} type="text" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+        </Field>
         <Field label="Correo">
-          <input className={inputClass} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          <input className={inputClass} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
         <Field label="Contraseña" hint="Al menos 8 caracteres y un número.">
           <input className={inputClass} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />

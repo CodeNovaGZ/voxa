@@ -546,7 +546,7 @@ la autenticación, sin agregar funciones nuevas.
     puede transcribir "Boxa" o "Bosa". Darle "Voxa" como pista al reconocedor (`contextualStrings`
     en `expo-speech-recognition`) y corregir la transcripción antes de mostrarla y enviarla
     (también en la transcripción en vivo). Detalle pequeño, pero se nota en la demo.
--   [ ] Saludo con nombre: "Hola, Maicol, soy Voxa." en el inicio del chat (y en el panel web).
+-   [x] Saludo con nombre: "Hola, Maicol, soy Voxa." en el inicio del chat (y en el panel web).
     Hoy el registro solo pide correo, así que hay que pedir el nombre al crear la cuenta
     (atributo estándar `name` de Cognito, que llega dentro del idToken) y guardarlo en la sesión.
     Si una cuenta no tiene nombre (las creadas antes), usar "Hola, soy Voxa." como ahora.
