@@ -180,7 +180,6 @@ export type PendingExpense = z.infer<typeof PendingExpenseSchema>;
 export const ChatMessageSchema = z
   .object({
     message: z.string().default(""),
-    userId: z.string().default("001"), // temporal hasta tener Cognito
     // Gastos pendientes de la pregunta anterior (si los hay).
     // Se acepta también un objeto suelto por compatibilidad con versiones anteriores de la app.
     pending: z

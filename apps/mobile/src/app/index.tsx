@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, { Easing, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useVoice } from '@/hooks/use-voice';
 import { AppText } from '@/components/app-text';
 import { ExpenseCard } from '@/components/expense-card';
+import { Icon } from '@/components/icon';
 import { Rufo, type RufoMood } from '@/components/rufo';
 import { VoiceDock, type VoiceState } from '@/components/voice-dock';
 import { radius, space, useTheme } from '@/theme';
@@ -17,6 +18,7 @@ import {
   type Transaction,
 } from '@/services/api';
 import { say, stopSpeaking, useIsSpeaking } from '@/services/speech';
+import { auth, useSession } from '@/services/auth';
 
 type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'cancelled';
 
@@ -50,6 +52,21 @@ function errorText(err: unknown): string {
 
 export default function ChatScreen() {
   const { c } = useTheme();
+  const session = useSession();
+
+  // Cerrar sesión borra la sesión guardada; el layout raíz vuelve solo al inicio de sesión
+  const confirmSignOut = () =>
+    Alert.alert('¿Cerrar sesión?', 'Tus gastos quedan guardados en tu cuenta.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Cerrar sesión',
+        style: 'destructive',
+        onPress: () => {
+          stopSpeaking();
+          auth.signOut();
+        },
+      },
+    ]);
   const isSpeaking = useIsSpeaking();
   // Cara de Rufo según lo último que pasó (guardó, falló…); la voz tiene prioridad (ver `mood`)
   const [lastMood, setLastMood] = useState<RufoMood>('neutral');
@@ -202,14 +219,23 @@ export default function ChatScreen() {
         <View style={[styles.mark, { backgroundColor: c.surface2 }]}>
           <Rufo mood={mood} size={36} />
         </View>
-        <View>
+        <View style={styles.headerText}>
           <AppText variant="headline" accessibilityRole="header">
             Voxa
           </AppText>
-          <AppText variant="caption" color="ink2">
-            Tu asistente financiero
+          <AppText variant="caption" color="ink2" numberOfLines={1}>
+            {session?.email ?? 'Tu asistente financiero'}
           </AppText>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar sesión"
+          onPress={confirmSignOut}
+          hitSlop={8}
+          style={({ pressed }) => [styles.signOut, { backgroundColor: pressed ? c.surface2 : 'transparent' }]}
+        >
+          <Icon name="logout" size={22} color={c.ink2} />
+        </Pressable>
       </View>
 
       {/* Conversación */}
@@ -305,6 +331,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headerText: {
+    flex: 1,
+  },
+  signOut: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mark: {
     width: 44,

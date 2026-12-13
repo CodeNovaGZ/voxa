@@ -77,15 +77,23 @@ Cognito User Pool (correo + contraseña + código por correo) en el template SAM
 el backend usa el `sub` del token en lugar de `USER_ID = "001"`. Apps llaman a la API de Cognito con `fetch`
 (sin paquetes nativos); sesión en el móvil con `expo-secure-store` (nativo → UNA compilación EAS preview al final
 de esta fase, junto con los íconos del rediseño).
-- [ ] Backend: User Pool + App Client + authorizer; `sub` en las 5 Lambdas; categorías por defecto al primer ingreso; migrar USER#001 a la cuenta demo
-- [ ] Móvil: grupo (auth) con login/registro/verificar (Rufo + tokens); chat protegido; Bearer + renovación; cerrar sesión
-- [ ] Web: /login, /registro, /verificar; rutas protegidas; token en lib/api.ts; cerrar sesión en la barra lateral
-- [ ] Pruebas: misma cuenta en móvil y web; dos cuentas aisladas; gasto por voz visible en el panel; APK preview en Android
+- [x] Backend: User Pool + App Client + authorizer (desplegado); `sub` en las 5 Lambdas (las categorías por defecto ya son virtuales, no hay que crearlas)
+- [x] Migrar USER#001: no hace falta (Maicol empieza con una cuenta nueva; el script queda por si acaso)
+- [x] Móvil: grupo (auth) con login/registro/verificar (Rufo + tokens); chat protegido (`Stack.Protected`); Bearer + renovación; cerrar sesión
+- [x] Web: /login, /registro, /verificar; rutas protegidas; token en lib/api.ts; cerrar sesión en la barra lateral
+- [x] Pruebas API: 401 sin token (con CORS), renovación de token, dos cuentas aisladas, chat con token
+- [x] Pruebas Maicol: misma cuenta en móvil y web; gasto por voz visible en el panel
+- [x] Compilación EAS development (SecureStore + íconos) probada en Android; preview lanzada al cerrar la fase
+Cliente de Cognito compartido: `packages/auth` (`@voxa/auth`, solo fetch). Sesión: web en localStorage;
+móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar sesión al abrir la app).
 
 ## Fase de fixes (después de la autenticación, antes del Día 4)
 - [ ] Presupuesto por voz sin categoría/monto: recordar la respuesta (pending de presupuesto)
 - [ ] Verificar que un gasto por voz se refleje en el dashboard
 - [ ] "Voxa" siempre con V: pista `contextualStrings: ['Voxa']` en el reconocedor + corregir "Boxa"/"Bosa" en la transcripción (en vivo y final) antes de mostrar y enviar
+- [ ] Saludo con nombre "Hola, <nombre>, soy Voxa.": pedir nombre en el registro (atributo `name` de Cognito, viene en el idToken); sin nombre → "Hola, soy Voxa."
+- [ ] Web: menú de navegación más original y menos clásico (hoy es la barra lateral típica); con la identidad de Rufo, accesible con teclado, celular y modo oscuro
+- [ ] Botón de tema (claro / oscuro / sistema) en app y web: web con `[data-theme]` en tokens.css + localStorage sin parpadeo; móvil con `Appearance.setColorScheme()` + SecureStore
 - [ ] Lambdas nodejs20.x → nodejs24.x
 - [ ] Web: modal de Voxa en vez de confirm()/alert(); dividir bundle (>500 kB, Recharts); avisos de lint
 - [ ] Repo: decidir sobre `.expo/` y `tsconfig.json` de la raíz
@@ -97,6 +105,8 @@ Reglas: un fix a la vez con su prueba; nada de funciones nuevas; repetir la demo
 - Región AWS: us-east-2 (Ohio)
 - Modelo Bedrock: Claude Haiku 4.5 (inference profile `us.anthropic.claude-haiku-4-5-20251001-v1:0`)
 - Lambda runtime: Node.js 20.x
+- Cognito: User Pool `us-east-2_kCHJHLCof`, App Client `5lthk2bkm2308mgmal52cuir4q` (sin secreto, USER_PASSWORD_AUTH + REFRESH_TOKEN_AUTH);
+  idToken 1 h, refresh 30 días. Las apps envían `Authorization: Bearer <idToken>`; las Lambdas leen el `sub` con `userIdFrom(event)`
 - IaC: AWS SAM (stack `voxa-dev`)
 - API: `https://ntzemnm5x8.execute-api.us-east-2.amazonaws.com/dev` (en `apps/mobile/.env` como `EXPO_PUBLIC_API_URL`)
 - Fechas del backend en zona `America/Bogota`; Bedrock recibe la fecha de hoy en el prompt

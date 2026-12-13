@@ -1,3 +1,5 @@
+import { auth } from './auth'
+
 // Cliente de la API de Voxa (API Gateway → Lambdas → DynamoDB/Bedrock).
 // Vite solo expone al navegador las variables que empiezan con VITE_.
 const API_URL = import.meta.env.VITE_API_URL as string | undefined
@@ -83,15 +85,28 @@ export interface InsightsResponse {
 async function request<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   if (!API_URL) throw new Error('Falta VITE_API_URL en apps/web/.env')
 
+  // Token de la sesión (se renueva solo si está por vencer). Sin sesión, el panel vuelve al login.
+  const token = await auth.getIdToken()
+  if (!token) throw new Error('Tu sesión terminó. Inicia sesión de nuevo')
+
   let res: Response
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: options.method ?? 'GET',
-      headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      },
       body: options.body ? JSON.stringify(options.body) : undefined,
     })
   } catch {
     throw new Error('No se pudo conectar con el servidor. Revisa tu conexión.')
+  }
+
+  if (res.status === 401) {
+    // El token ya no sirve: cerramos la sesión y el panel muestra el login
+    await auth.signOut()
+    throw new Error('Tu sesión terminó. Inicia sesión de nuevo')
   }
 
   const data = await res.json().catch(() => ({}))

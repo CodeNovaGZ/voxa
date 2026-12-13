@@ -12,6 +12,7 @@ export const ICONS = {
   close: { ios: 'xmark', android: 'close', web: 'close' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   wave: { ios: 'waveform', android: 'graphic_eq', web: 'graphic_eq' },
+  logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
   FOOD: { ios: 'fork.knife', android: 'restaurant', web: 'restaurant' },
   TRANSPORT: { ios: 'car.fill', android: 'directions_car', web: 'directions_car' },
   ENTERTAINMENT: { ios: 'film', android: 'movie', web: 'movie' },

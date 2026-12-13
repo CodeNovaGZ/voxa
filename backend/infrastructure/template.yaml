@@ -36,6 +36,27 @@ Resources:
         AllowMethods: "'GET,POST,PATCH,DELETE,OPTIONS'"
         AllowHeaders: "'Content-Type,Authorization'"
         AllowOrigin: "'*'"
+      # El "portero": toda ruta exige un token válido de Cognito (Authorization: Bearer <idToken>).
+      # Las OPTIONS (preflight CORS del navegador) quedan libres: el navegador no manda token ahí.
+      Auth:
+        DefaultAuthorizer: CognitoAuth
+        AddDefaultAuthorizerToCorsPreflight: false
+        Authorizers:
+          CognitoAuth:
+            UserPoolArn: !GetAtt VoxaUserPool.Arn
+      # Los errores que responde API Gateway (401 sin token, 403…) también llevan CORS;
+      # si no, el navegador mostraría "error de CORS" en vez de "sesión vencida".
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'Content-Type,Authorization'"
       AccessLogSetting:
         DestinationArn: !GetAtt ApiGatewayLogGroup.Arn
         Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","status":"$context.status","responseLength":"$context.responseLength"}'
@@ -45,6 +66,56 @@ Resources:
     Properties:
       LogGroupName: !Sub "/voxa/api-gateway/${Stage}"
       RetentionInDays: 7
+
+  # ── Cognito: cuentas de usuario ─────────────────────────────────────────────
+  # El "registro de usuarios": guarda correo y contraseña (cifrada), envía el código
+  # de verificación al correo y entrega los tokens al iniciar sesión.
+  VoxaUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "voxa-users-${Stage}"
+      UsernameAttributes: [email] # se inicia sesión con el correo
+      AutoVerifiedAttributes: [email]
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireNumbers: true
+          RequireLowercase: false
+          RequireUppercase: false
+          RequireSymbols: false
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailSubject: "Tu código de Voxa"
+        EmailMessage: "Hola. Tu código para activar tu cuenta de Voxa es {####}"
+
+  # La "app" que habla con el User Pool (móvil y web). Sin secreto: en una app
+  # instalada o en el navegador un secreto no se puede esconder.
+  VoxaUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "voxa-apps-${Stage}"
+      UserPoolId: !Ref VoxaUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH # iniciar sesión con correo y contraseña
+        - ALLOW_REFRESH_TOKEN_AUTH # renovar la sesión sin volver a pedir la contraseña
+      PreventUserExistenceErrors: ENABLED # no revelar si un correo tiene cuenta
+      IdTokenValidity: 1
+      AccessTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        IdToken: hours
+        AccessToken: hours
+        RefreshToken: days
 
   # ── DynamoDB ──────────────────────────────────────────────────────────────────
   VoxaTable:
@@ -100,6 +171,8 @@ Resources:
             RestApiId: !Ref VoxaApi
             Path: /chat
             Method: OPTIONS
+            Auth:
+              Authorizer: NONE # preflight CORS: sin token
       LoggingConfig:
         LogGroup: !Ref ChatLogGroup
 
@@ -291,6 +364,14 @@ Outputs:
   ChatEndpoint:
     Description: Endpoint para el chat
     Value: !Sub "https://${VoxaApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}/chat"
+
+  UserPoolId:
+    Description: ID del User Pool de Cognito (va en el .env de las apps)
+    Value: !Ref VoxaUserPool
+
+  UserPoolClientId:
+    Description: ID del App Client de Cognito (va en el .env de las apps)
+    Value: !Ref VoxaUserPoolClient
 
   TableName:
     Description: Nombre de la tabla DynamoDB

@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 import { Icon, type IconName } from './Icon'
+import { auth, useSession } from '../lib/auth'
 
 const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/', label: 'Dashboard', icon: 'dashboard' },
@@ -10,10 +11,11 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
 ]
 
 export function Layout() {
+  const session = useSession()
   return (
     <div className="min-h-screen md:flex">
       {/* Navegación: barra lateral en escritorio, fila superior en móvil */}
-      <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-r md:border-b-0">
+      <aside className="flex flex-col border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-r md:border-b-0">
         <div className="flex items-center gap-3 px-5 pt-5 pb-4">
           <img src="/favicon.svg" alt="" width={40} height={40} className="rounded-[11px]" />
           <span>
@@ -38,6 +40,19 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+
+        {/* Cuenta: abajo en escritorio, al final de la fila en móvil */}
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-line px-5 py-3 md:py-4">
+          <span className="min-w-0 truncate text-xs text-ink-2" title={session?.email}>
+            {session?.email}
+          </span>
+          <button
+            onClick={() => auth.signOut()}
+            className="shrink-0 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-hover hover:text-ink"
+          >
+            Cerrar sesión
+          </button>
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
