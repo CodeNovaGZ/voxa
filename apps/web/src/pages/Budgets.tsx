@@ -3,7 +3,7 @@ import { api, type BudgetStatus } from '../lib/api'
 import { cop, monthName } from '../lib/format'
 import { useApi, useMonth } from '../lib/hooks'
 import { BudgetMeter } from '../components/BudgetMeter'
-import { Button, Card, Empty, ErrorBox, Field, FormActions, FormError, IconButton, inputClass, Loading, Modal, MonthPicker, PageHeader, Refreshing } from '../components/ui'
+import { Button, Card, ConfirmDialog, Empty, ErrorBox, Field, FormActions, FormError, IconButton, inputClass, Loading, Modal, MonthPicker, PageHeader, Refreshing } from '../components/ui'
 
 const parseAmount = (text: string) => Number(text.replace(/\./g, '').replace(',', '.'))
 
@@ -12,21 +12,13 @@ export function Budgets() {
   const budgets = useApi(() => api.budgets(month), [month])
   const categories = useApi(() => api.categories(), [])
   const [form, setForm] = useState<BudgetStatus | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<BudgetStatus | null>(null)
 
   const cats = categories.data?.items ?? []
   const catById = new Map(cats.map((c) => [c.id, c]))
   const items = budgets.data?.items ?? []
   const totals = items.reduce((t, b) => ({ limit: t.limit + b.limit, spent: t.spent + b.spent }), { limit: 0, spent: 0 })
 
-  const handleDelete = async (b: BudgetStatus) => {
-    if (!confirm(`¿Eliminar el presupuesto de ${catById.get(b.categoryId)?.name ?? b.categoryId}?`)) return
-    try {
-      await api.deleteBudget(b.categoryId)
-      budgets.reload()
-    } catch (err) {
-      alert((err as Error).message)
-    }
-  }
 
   return (
     <>
@@ -64,7 +56,7 @@ export function Budgets() {
                     actions={
                       <span className="flex">
                         <IconButton icon="pencil" label={`Editar presupuesto de ${catById.get(b.categoryId)?.name ?? b.categoryId}`} onClick={() => setForm(b)} />
-                        <IconButton icon="trash" variant="danger" label={`Eliminar presupuesto de ${catById.get(b.categoryId)?.name ?? b.categoryId}`} onClick={() => handleDelete(b)} />
+                        <IconButton icon="trash" variant="danger" label={`Eliminar presupuesto de ${catById.get(b.categoryId)?.name ?? b.categoryId}`} onClick={() => setDeleting(b)} />
                       </span>
                     }
                   />
@@ -76,6 +68,19 @@ export function Budgets() {
             Los presupuestos se repiten cada mes con el mismo límite. Desde el 80 % se marcan como “cerca del límite”.
           </p>
         </Refreshing>
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title="¿Eliminar este presupuesto?"
+          message={<>Se borrará el límite mensual de {(catById.get(deleting.categoryId)?.name ?? deleting.categoryId).toLowerCase()} (<span className="tabular font-medium text-ink">{cop(deleting.limit)}</span>). Tus gastos no se borran.</>}
+          confirmLabel="Eliminar"
+          onConfirm={async () => {
+            await api.deleteBudget(deleting.categoryId)
+            budgets.reload()
+          }}
+          onClose={() => setDeleting(null)}
+        />
       )}
 
       {form && (

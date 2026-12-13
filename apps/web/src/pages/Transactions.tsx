@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon'
 import {
   Button,
   CategoryLabel,
+  ConfirmDialog,
   Empty,
   ErrorBox,
   Field,
@@ -26,6 +27,7 @@ export function Transactions() {
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<Transaction | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Transaction | null>(null)
 
   // Esperamos 300 ms después de escribir antes de buscar (evita una petición por tecla)
   useEffect(() => {
@@ -38,15 +40,6 @@ export function Transactions() {
   const cats = categories.data?.items ?? []
   const catById = new Map(cats.map((c) => [c.id, c]))
 
-  const handleDelete = async (t: Transaction) => {
-    if (!confirm(`¿Eliminar "${t.description || 'movimiento'}" por ${cop(t.amount)}?`)) return
-    try {
-      await api.deleteTransaction(t.id)
-      list.reload()
-    } catch (err) {
-      alert((err as Error).message)
-    }
-  }
 
   return (
     <>
@@ -130,7 +123,7 @@ export function Transactions() {
                         <td className="px-4 py-3 text-right font-medium whitespace-nowrap tabular">{cop(t.amount)}</td>
                         <td className="px-2 py-1.5 text-right whitespace-nowrap">
                           <IconButton icon="pencil" label={`Editar ${t.description || 'movimiento'}`} onClick={() => setEditing(t)} />
-                          <IconButton icon="trash" variant="danger" label={`Eliminar ${t.description || 'movimiento'}`} onClick={() => handleDelete(t)} />
+                          <IconButton icon="trash" variant="danger" label={`Eliminar ${t.description || 'movimiento'}`} onClick={() => setDeleting(t)} />
                         </td>
                       </tr>
                     )
@@ -149,6 +142,19 @@ export function Transactions() {
             )}
           </div>
         </Refreshing>
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title="¿Eliminar este movimiento?"
+          message={<>Se borrará «{deleting.description || 'Movimiento'}» por <span className="tabular font-medium text-ink">{cop(deleting.amount)}</span>. No se puede deshacer.</>}
+          confirmLabel="Eliminar"
+          onConfirm={async () => {
+            await api.deleteTransaction(deleting.id)
+            list.reload()
+          }}
+          onClose={() => setDeleting(null)}
+        />
       )}
 
       {editing && (

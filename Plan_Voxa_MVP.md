@@ -561,7 +561,7 @@ la autenticación, sin agregar funciones nuevas.
     `Appearance.setColorScheme()` y guardar la elección (SecureStore, tras la compilación EAS).
     Por defecto, "Sistema".
 -   [ ] Migrar el runtime de las Lambdas de `nodejs20.x` (obsoleto) a `nodejs24.x`.
--   [ ] Web: reemplazar `confirm()` y `alert()` del navegador por el modal de Voxa al eliminar.
+-   [x] Web: reemplazar `confirm()` y `alert()` del navegador por el modal de Voxa al eliminar.
 -   [ ] Web: dividir el bundle (más de 500 kB): cargar las gráficas solo en las páginas que las usan.
 -   [ ] Web: resolver los avisos de lint (`set-state-in-effect` en `useApi`,
     `only-export-components` en `TableToggle` y `SpendingChart`).

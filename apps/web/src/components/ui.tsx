@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { currentMonth, monthLabel, shiftMonth } from '../lib/format'
 import { Icon, type IconName } from './Icon'
 import { Rufo, type RufoMood } from './Rufo'
@@ -70,6 +70,7 @@ const BUTTON = {
   primary: 'bg-brand text-brand-ink hover:brightness-110',
   ghost: 'border border-line bg-surface text-ink hover:bg-hover',
   danger: 'text-critical-text hover:bg-hover',
+  destructive: 'bg-critical text-page hover:brightness-110',
   quiet: 'text-ink-2 hover:bg-hover hover:text-ink',
 }
 
@@ -210,8 +211,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     const dialog = ref.current
     if (!dialog) return
     dialog.showModal()
-    // showModal enfoca el primer botón (el ✕); preferimos el primer campo del formulario
-    dialog.querySelector<HTMLElement>('input, select, textarea')?.focus()
+    // showModal enfoca el primer botón (el ✕); preferimos el elemento marcado o el primer campo
+    dialog.querySelector<HTMLElement>('[data-autofocus], input, select, textarea')?.focus()
 
     // Safari aún no soporta closedby: cerramos a mano si el clic cae fuera del cuadro
     const onClick = (event: MouseEvent) => {
@@ -240,6 +241,54 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       </div>
       {children}
     </dialog>
+  )
+}
+
+/**
+ * Confirmación de una acción que no se puede deshacer (reemplaza a confirm()/alert() del navegador).
+ * El foco empieza en "Cancelar"; si la acción falla, el error se muestra aquí mismo.
+ */
+export function ConfirmDialog({
+  title,
+  message,
+  confirmLabel,
+  onConfirm,
+  onClose,
+}: {
+  title: string
+  message: ReactNode
+  confirmLabel: string
+  onConfirm: () => Promise<void>
+  onClose: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const confirm = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await onConfirm()
+      onClose()
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <p className="text-sm text-ink-2">{message}</p>
+      {error && <div className="mt-4"><FormError>{error}</FormError></div>}
+      <div className="flex justify-end gap-2 pt-6">
+        <Button type="button" variant="ghost" onClick={onClose} data-autofocus>
+          Cancelar
+        </Button>
+        <Button type="button" variant="destructive" icon="trash" onClick={confirm} disabled={busy}>
+          {busy ? 'Eliminando…' : confirmLabel}
+        </Button>
+      </div>
+    </Modal>
   )
 }
 
