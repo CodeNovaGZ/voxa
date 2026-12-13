@@ -1,17 +1,14 @@
 import React, { useRef, useState } from 'react';
-import {
-  View,
-  ScrollView,
-  TouchableOpacity,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  type ScrollViewInstance,
-} from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import Animated, { Easing, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useVoice } from '@/hooks/use-voice';
+import { AppText } from '@/components/app-text';
 import { ExpenseCard } from '@/components/expense-card';
+import { Rufo, type RufoMood } from '@/components/rufo';
+import { VoiceDock, type VoiceState } from '@/components/voice-dock';
+import { radius, space, useTheme } from '@/theme';
 import {
   confirmExpenses,
   sendChatMessage,
@@ -19,7 +16,7 @@ import {
   type PendingExpense,
   type Transaction,
 } from '@/services/api';
-import { say, stopSpeaking } from '@/services/speech';
+import { say, stopSpeaking, useIsSpeaking } from '@/services/speech';
 
 type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'cancelled';
 
@@ -32,6 +29,15 @@ interface Message {
   expenseStatus?: ExpenseStatus;
 }
 
+// Entrada de cada mensaje nuevo: sube 8 px y aparece (ease-out, 220 ms)
+const ENTER = FadeInDown.duration(220).easing(Easing.bezier(0.23, 1, 0.32, 1)).withInitialValues({
+  opacity: 0,
+  transform: [{ translateY: 8 }],
+});
+
+// Frases de ejemplo para la bienvenida
+const EXAMPLES = ['Gasté 18.000 en el almuerzo', '¿Cuánto llevo este mes en transporte?', 'Crea un presupuesto de 200.000 para salud'];
+
 let nextId = 0;
 const newId = () => `${Date.now()}-${nextId++}`;
 
@@ -43,13 +49,12 @@ function errorText(err: unknown): string {
 }
 
 export default function ChatScreen() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      text: '¡Hola! Soy Voxa, tu asistente financiero. ¿En qué puedo ayudarte?',
-      sender: 'bot',
-    },
-  ]);
+  const { c } = useTheme();
+  const isSpeaking = useIsSpeaking();
+  // Cara de Rufo según lo último que pasó (guardó, falló…); la voz tiene prioridad (ver `mood`)
+  const [lastMood, setLastMood] = useState<RufoMood>('neutral');
+  // La bienvenida (Intro) se dibuja aparte, encima de los mensajes
+  const [messages, setMessages] = useState<Message[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -93,6 +98,8 @@ export default function ChatScreen() {
     // o { transactions: [...] } si ya guardó.
     const data = (reply.data ?? {}) as { expenses?: PendingExpense[]; transactions?: Transaction[] };
     const isExpense = reply.intent === 'ADD_EXPENSE';
+    const saved = !!data.transactions?.length && (isExpense || reply.intent === 'UPDATE_EXPENSE');
+    setLastMood(saved ? 'celebrando' : 'neutral');
 
     if (isExpense && reply.needs_confirmation && data.expenses?.length) {
       // Gastos nuevos (o corregidos) que esperan confirmación
@@ -136,6 +143,7 @@ export default function ChatScreen() {
     } catch (err) {
       console.log('[CHAT] error:', err);
       const text = errorText(err);
+      setLastMood('alerta');
       addMessage({ text, sender: 'bot' });
       say(text);
     } finally {
@@ -151,6 +159,7 @@ export default function ChatScreen() {
       handleReply(await confirmExpenses(current.expenses));
     } catch (err) {
       const text = errorText(err);
+      setLastMood('alerta');
       addMessage({ text, sender: 'bot' });
       say(text);
     } finally {
@@ -164,7 +173,7 @@ export default function ChatScreen() {
     say('Listo, no guardé nada.');
   };
 
-  const { isListening, transcript, error, start, stop } = useVoice(handleFinalTranscript);
+  const { isListening, transcript, error, volume, start, stop } = useVoice(handleFinalTranscript);
 
   const handleMicrophonePress = () => {
     if (isListening) {
@@ -175,170 +184,186 @@ export default function ChatScreen() {
     }
   };
 
+  const voiceState: VoiceState = isListening
+    ? 'listening'
+    : isProcessing
+      ? 'processing'
+      : isSpeaking
+        ? 'speaking'
+        : 'idle';
+
+  const mood: RufoMood =
+    voiceState === 'listening' ? 'escuchando' : voiceState === 'processing' ? 'analizando' : error ? 'alerta' : lastMood;
+
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Voxa</Text>
-        <Text style={styles.headerSubtitle}>Asistente financiero</Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: c.page }]} edges={['top', 'bottom']}>
+      {/* Encabezado */}
+      <View style={[styles.header, { borderBottomColor: c.line }]}>
+        <View style={[styles.mark, { backgroundColor: c.surface2 }]}>
+          <Rufo mood={mood} size={36} />
+        </View>
+        <View>
+          <AppText variant="headline" accessibilityRole="header">
+            Voxa
+          </AppText>
+          <AppText variant="caption" color="ink2">
+            Tu asistente financiero
+          </AppText>
+        </View>
       </View>
 
-      {/* Área de mensajes */}
+      {/* Conversación */}
       <ScrollView
         ref={scrollRef}
-        style={styles.messagesContainer}
+        style={styles.messages}
+        contentContainerStyle={styles.messagesContent}
         showsVerticalScrollIndicator={false}
         // Baja automáticamente al último mensaje
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
-        {messages.map((message) => (
-          <React.Fragment key={message.id}>
-            <View
-              style={[
-                styles.messageBubble,
-                message.sender === 'user' ? styles.userMessage : styles.botMessage,
-              ]}
-            >
-              <Text style={[styles.messageText, message.sender === 'user' && styles.userText]}>
-                {message.text}
-              </Text>
-            </View>
+        <Intro />
 
-            {/* Datos interpretados por la IA */}
-            {message.expenses && message.expenseStatus && (
-              <ExpenseCard
-                expenses={message.expenses}
-                status={message.expenseStatus}
-                showActions={message.id === pendingId}
-                busy={isProcessing}
-                onConfirm={handleConfirm}
-                onCancel={handleCancel}
-              />
-            )}
-          </React.Fragment>
-        ))}
+        {messages.map((message) => {
+          const isUser = message.sender === 'user';
+          return (
+            <Animated.View key={message.id} entering={ENTER} style={styles.group}>
+              <View
+                style={[
+                  styles.bubble,
+                  isUser
+                    ? [styles.userBubble, { backgroundColor: c.brand }]
+                    : [styles.botBubble, { backgroundColor: c.surface }],
+                ]}
+              >
+                <AppText color={isUser ? 'brandInk' : 'ink'}>{message.text}</AppText>
+              </View>
+
+              {/* Datos interpretados por la IA */}
+              {message.expenses && message.expenseStatus && (
+                <ExpenseCard
+                  expenses={message.expenses}
+                  status={message.expenseStatus}
+                  showActions={message.id === pendingId}
+                  busy={isProcessing}
+                  onConfirm={handleConfirm}
+                  onCancel={handleCancel}
+                />
+              )}
+            </Animated.View>
+          );
+        })}
 
         {/* Transcripción en vivo mientras hablas */}
         {isListening && transcript !== '' && (
-          <View style={[styles.messageBubble, styles.userMessage, styles.liveMessage]}>
-            <Text style={[styles.messageText, styles.userText]}>{transcript}</Text>
+          <View style={[styles.bubble, styles.userBubble, { backgroundColor: c.brandSoft }]}>
+            <AppText color="brand">{transcript}</AppText>
           </View>
         )}
       </ScrollView>
 
-      {/* Área de controles */}
-      <View style={styles.controls}>
-        {isProcessing && <ActivityIndicator size="small" color="#6366f1" />}
-        {error && <Text style={styles.errorText}>{error}</Text>}
-        
-        <TouchableOpacity
-          style={[styles.micButton, isListening && styles.micButtonActive]}
-          onPress={handleMicrophonePress}
-          disabled={isProcessing}
-        >
-          <Text style={styles.micIcon}>🎤</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.statusText}>
-          {isListening
-            ? 'Escuchando... (toca para detener)'
-            : isProcessing
-              ? 'Procesando...'
-              : 'Presiona para hablar'}
-        </Text>
-      </View>
+      <VoiceDock state={voiceState} volume={volume} error={error} onPress={handleMicrophonePress} />
     </SafeAreaView>
+  );
+}
+
+/** Bienvenida: quién es Voxa y qué le puedes decir. */
+function Intro() {
+  const { c } = useTheme();
+  return (
+    <View style={styles.intro}>
+      <View style={styles.introHead}>
+        <Rufo mood="completo" size={72} decorative />
+        <View style={styles.introText}>
+          <AppText variant="title">Hola, soy Voxa.</AppText>
+          <AppText color="ink2">Cuéntame tus gastos o pregúntame por tu plata.</AppText>
+        </View>
+      </View>
+      <AppText variant="label" color="ink2">
+        Por ejemplo:
+      </AppText>
+      <View style={styles.examples}>
+        {EXAMPLES.map((example) => (
+          <View key={example} style={[styles.example, { borderLeftColor: c.accent }]}>
+            <AppText variant="footnote" color="ink2">
+              “{example}”
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f9fafb',
   },
   header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1f2937',
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 2,
-  },
-  messagesContainer: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  messageBubble: {
-    marginVertical: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    maxWidth: '85%',
-  },
-  userMessage: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#6366f1',
-  },
-  botMessage: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#e5e7eb',
-  },
-  messageText: {
-    fontSize: 14,
-    color: '#1f2937',
-  },
-  userText: {
-    color: '#fff',
-  },
-  controls: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  micButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#6366f1',
+  mark: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+    borderCurve: 'continuous',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
-  micButtonActive: {
-    backgroundColor: '#ff6b6b',
-    shadowOpacity: 0.3,
+  messages: {
+    flex: 1,
   },
-  micIcon: {
-    fontSize: 28,
+  messagesContent: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.lg,
+    gap: space.md,
   },
-  liveMessage: {
-    opacity: 0.6,
+  group: {
+    gap: space.sm,
   },
-  errorText: {
-    fontSize: 12,
-    color: '#dc2626',
-    textAlign: 'center',
+  bubble: {
+    maxWidth: '85%',
+    paddingHorizontal: space.lg - 2, // 14: centra ópticamente el texto en la burbuja redonda
+    paddingVertical: space.sm + 2,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
   },
-  statusText: {
-    fontSize: 12,
-    color: '#6b7280',
+  userBubble: {
+    alignSelf: 'flex-end',
+    borderBottomRightRadius: 6, // "cola" de la burbuja hacia quien habla
+  },
+  botBubble: {
+    alignSelf: 'flex-start',
+    borderBottomLeftRadius: 6,
+  },
+  introHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space.lg,
+    marginBottom: space.sm,
+  },
+  introText: {
+    flex: 1,
+    gap: space.xs,
+    paddingBottom: space.xs,
+  },
+  intro: {
+    gap: space.sm,
+    paddingTop: space.sm,
+    paddingBottom: space.lg,
+  },
+  examples: {
+    gap: space.sm,
+    marginTop: space.xs,
+  },
+  example: {
+    borderLeftWidth: 3,
+    paddingLeft: space.md,
+    paddingVertical: 2,
   },
 });

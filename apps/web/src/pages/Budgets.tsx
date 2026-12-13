@@ -3,7 +3,7 @@ import { api, type BudgetStatus } from '../lib/api'
 import { cop, monthName } from '../lib/format'
 import { useApi, useMonth } from '../lib/hooks'
 import { BudgetMeter } from '../components/BudgetMeter'
-import { Button, Card, Empty, ErrorBox, Field, inputClass, Loading, Modal, MonthPicker, PageHeader, Refreshing } from '../components/ui'
+import { Button, Card, Empty, ErrorBox, Field, FormActions, FormError, IconButton, inputClass, Loading, Modal, MonthPicker, PageHeader, Refreshing } from '../components/ui'
 
 const parseAmount = (text: string) => Number(text.replace(/\./g, '').replace(',', '.'))
 
@@ -32,7 +32,9 @@ export function Budgets() {
     <>
       <PageHeader title="Presupuestos" subtitle="Límites mensuales por categoría">
         <MonthPicker month={month} onChange={setMonth} />
-        <Button onClick={() => setForm('new')}>+ Nuevo presupuesto</Button>
+        <Button icon="plus" onClick={() => setForm('new')}>
+          Nuevo presupuesto
+        </Button>
       </PageHeader>
 
       {budgets.error && <ErrorBox message={budgets.error} onRetry={budgets.reload} />}
@@ -41,15 +43,16 @@ export function Budgets() {
       {budgets.data && (
         <Refreshing loading={budgets.loading}>
           {items.length > 0 && (
-            <p className="mb-4 text-sm text-ink-2">
+            <p className="mb-4 text-ink-2">
               En {monthName(month)} llevas <span className="font-semibold text-ink">{cop(totals.spent)}</span> de{' '}
               <span className="font-semibold text-ink">{cop(totals.limit)}</span> presupuestados.
             </p>
           )}
           <Card>
             {items.length === 0 ? (
-              <Empty>
-                Aún no tienes presupuestos. Crea uno para controlar cuánto gastas en cada categoría.
+              <Empty rufo="completo" action={<Button icon="plus" onClick={() => setForm('new')}>Nuevo presupuesto</Button>}>
+                Aún no tienes presupuestos. Crea uno para controlar cuánto gastas en cada categoría, o díselo a Voxa:
+                “crea un presupuesto de 200.000 para salud”.
               </Empty>
             ) : (
               <div className="divide-y divide-line">
@@ -59,9 +62,9 @@ export function Budgets() {
                     budget={b}
                     category={catById.get(b.categoryId)}
                     actions={
-                      <span className="flex gap-1">
-                        <Button variant="ghost" onClick={() => setForm(b)}>Editar</Button>
-                        <Button variant="danger" onClick={() => handleDelete(b)}>Eliminar</Button>
+                      <span className="flex">
+                        <IconButton icon="pencil" label={`Editar presupuesto de ${catById.get(b.categoryId)?.name ?? b.categoryId}`} onClick={() => setForm(b)} />
+                        <IconButton icon="trash" variant="danger" label={`Eliminar presupuesto de ${catById.get(b.categoryId)?.name ?? b.categoryId}`} onClick={() => handleDelete(b)} />
                       </span>
                     }
                   />
@@ -70,7 +73,7 @@ export function Budgets() {
             )}
           </Card>
           <p className="mt-3 text-xs text-ink-2">
-            Los presupuestos se repiten cada mes con el mismo límite. ⚠️ Desde el 80% se marcan como “cerca del límite”.
+            Los presupuestos se repiten cada mes con el mismo límite. Desde el 80 % se marcan como “cerca del límite”.
           </p>
         </Refreshing>
       )}
@@ -125,9 +128,9 @@ function BudgetForm({
   return (
     <Modal title={budget ? 'Editar presupuesto' : 'Nuevo presupuesto'} onClose={onClose}>
       {!budget && options.length === 0 ? (
-        <Empty>Todas las categorías ya tienen presupuesto.</Empty>
+        <Empty icon="check">Todas las categorías ya tienen presupuesto. Edita uno desde la lista para cambiar su límite.</Empty>
       ) : (
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className="space-y-4">
           <Field label="Categoría">
             <select className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={!!budget}>
               {options.map((c) => (
@@ -140,11 +143,8 @@ function BudgetForm({
           <Field label="Límite mensual (COP)">
             <input className={inputClass} inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="300.000" autoFocus required />
           </Field>
-          {error && <p className="text-sm text-critical-text" role="alert">⛔ {error}</p>}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</Button>
-          </div>
+          {error && <FormError>{error}</FormError>}
+          <FormActions saving={saving} onCancel={onClose} />
         </form>
       )}
     </Modal>

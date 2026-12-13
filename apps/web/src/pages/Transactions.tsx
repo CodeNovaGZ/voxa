@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { api, type Category, type Transaction } from '../lib/api'
-import { cop, shortDate, today } from '../lib/format'
+import { cop, monthName, shortDate, today } from '../lib/format'
 import { useApi, useMonth } from '../lib/hooks'
+import { Icon } from '../components/Icon'
 import {
   Button,
   CategoryLabel,
   Empty,
   ErrorBox,
   Field,
+  FormActions,
+  FormError,
+  IconButton,
   inputClass,
   Loading,
   Modal,
@@ -48,18 +52,24 @@ export function Transactions() {
     <>
       <PageHeader title="Movimientos" subtitle="Historial de gastos registrados por voz o desde aquí">
         <MonthPicker month={month} onChange={setMonth} />
-        <Button onClick={() => setEditing('new')}>+ Nuevo movimiento</Button>
+        <Button icon="plus" onClick={() => setEditing('new')}>
+          Nuevo movimiento
+        </Button>
       </PageHeader>
 
       {/* Filtros */}
       <div className="mb-4 flex flex-wrap gap-2">
-        <input
-          className={`${inputClass} max-w-xs`}
-          placeholder="🔎 Buscar por descripción…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Buscar por descripción"
-        />
+        <div className="relative w-full max-w-xs">
+          <Icon name="search" size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-2" />
+          <input
+            type="search"
+            className={`${inputClass} pl-9`}
+            placeholder="Buscar por descripción"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Buscar por descripción"
+          />
+        </div>
         <select
           className={`${inputClass} max-w-52`}
           value={categoryId}
@@ -74,23 +84,31 @@ export function Transactions() {
           ))}
         </select>
         {(search || categoryId) && (
-          <Button variant="ghost" onClick={() => { setSearch(''); setCategoryId('') }}>
+          <Button variant="quiet" icon="close" onClick={() => { setSearch(''); setCategoryId('') }}>
             Limpiar filtros
           </Button>
         )}
       </div>
 
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
-      {!list.data && !list.error && <Loading />}
+      {!list.data && !list.error && <Loading rows={6} />}
 
       {list.data && (
         <Refreshing loading={list.loading}>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
             {list.data.items.length === 0 ? (
-              <Empty>No hay movimientos con estos filtros.</Empty>
+              search || categoryId ? (
+                <Empty icon="search" action={<Button variant="ghost" onClick={() => { setSearch(''); setCategoryId('') }}>Limpiar filtros</Button>}>
+                  No hay movimientos con estos filtros.
+                </Empty>
+              ) : (
+                <Empty rufo="escuchando" action={<Button icon="plus" onClick={() => setEditing('new')}>Nuevo movimiento</Button>}>
+                  Aún no hay gastos en {monthName(month)}. Díselos a Voxa desde el celular o agrégalos aquí.
+                </Empty>
+              )
             ) : (
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-ink-2">
+                <thead className="bg-surface-2/50 text-left text-xs text-ink-2">
                   <tr className="border-b border-line">
                     <th className="px-4 py-3 font-medium">Fecha</th>
                     <th className="px-4 py-3 font-medium">Descripción</th>
@@ -110,9 +128,9 @@ export function Transactions() {
                           <CategoryLabel name={c?.name ?? t.categoryId} color={c?.color} icon={c?.icon} />
                         </td>
                         <td className="px-4 py-3 text-right font-medium whitespace-nowrap tabular">{cop(t.amount)}</td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <Button variant="ghost" onClick={() => setEditing(t)}>Editar</Button>{' '}
-                          <Button variant="danger" onClick={() => handleDelete(t)}>Eliminar</Button>
+                        <td className="px-2 py-1.5 text-right whitespace-nowrap">
+                          <IconButton icon="pencil" label={`Editar ${t.description || 'movimiento'}`} onClick={() => setEditing(t)} />
+                          <IconButton icon="trash" variant="danger" label={`Eliminar ${t.description || 'movimiento'}`} onClick={() => handleDelete(t)} />
                         </td>
                       </tr>
                     )
@@ -187,8 +205,8 @@ function TransactionForm({
 
   return (
     <Modal title={transaction ? 'Editar movimiento' : 'Nuevo movimiento'} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <Field label="Monto (COP)">
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Monto (COP)" hint="Puedes escribir 32.000 o 32000">
           <input className={inputClass} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="32.000" autoFocus required />
         </Field>
         <Field label="Categoría">
@@ -200,17 +218,14 @@ function TransactionForm({
             ))}
           </select>
         </Field>
-        <Field label="Descripción">
+        <Field label="Descripción (opcional)">
           <input className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Gasolina" />
         </Field>
         <Field label="Fecha">
           <input className={inputClass} type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
         </Field>
-        {error && <p className="text-sm text-critical-text" role="alert">⛔ {error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</Button>
-        </div>
+        {error && <FormError>{error}</FormError>}
+        <FormActions saving={saving} onCancel={onClose} />
       </form>
     </Modal>
   )

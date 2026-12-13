@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSharedValue } from 'react-native-reanimated';
 import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
@@ -24,6 +25,14 @@ export function useVoice(onFinal: (text: string) => void) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Volumen del micrófono (0 a 1) para animar la onda. Es un shared value:
+  // se actualiza ~10 veces por segundo sin volver a renderizar la pantalla.
+  const volume = useSharedValue(0);
+
+  useSpeechRecognitionEvent('volumechange', (event) => {
+    // El valor llega entre -2 (silencio) y 10 (fuerte)
+    volume.set(Math.min(Math.max((event.value + 2) / 12, 0), 1));
+  });
 
   useSpeechRecognitionEvent('start', () => {
     setIsListening(true);
@@ -31,7 +40,10 @@ export function useVoice(onFinal: (text: string) => void) {
     setError(null);
   });
 
-  useSpeechRecognitionEvent('end', () => setIsListening(false));
+  useSpeechRecognitionEvent('end', () => {
+    setIsListening(false);
+    volume.set(0);
+  });
 
   useSpeechRecognitionEvent('result', (event) => {
     const text = event.results[0]?.transcript ?? '';
@@ -60,10 +72,11 @@ export function useVoice(onFinal: (text: string) => void) {
       lang: 'es-CO',
       interimResults: true, // muestra el texto mientras hablas
       continuous: false, // se detiene solo cuando dejas de hablar
+      volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
     });
   };
 
   const stop = () => ExpoSpeechRecognitionModule.stop();
 
-  return { isListening, transcript, error, start, stop };
+  return { isListening, transcript, error, volume, start, stop };
 }

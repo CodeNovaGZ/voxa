@@ -1,77 +1,39 @@
 @import "tailwindcss";
+/* Colores y radios de Voxa: vienen de packages/tokens (los mismos de la app móvil) */
+@import "@voxa/tokens/tokens.css";
+@import "@fontsource-variable/onest";
 
-/* ─── Tokens de color (claro / oscuro) ────────────────────────────────────────
-   Los componentes usan roles (surface, ink, accent...) en vez de colores fijos,
-   así el modo oscuro solo cambia estos valores. */
+/* Nombres antiguos que aún usan algunos componentes */
 :root {
-  color-scheme: light;
-  --page: #f9f9f9;
-  --surface: #ffffff;
-  --ink: #191919;
-  --ink-2: #666666;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.1);
-  --hover: rgba(11, 11, 11, 0.04);
-
-  --brand: #6366f1; /* índigo de la app móvil: botones y navegación */
-  --brand-ink: #ffffff;
-
-  --series-1: #257de0; /* color de datos (gráficas de una serie) */
-  --series-1-track: #cce3fd;
-  --series-1-wash: rgba(37, 125, 224, 0.1);
-
-  --good: #0aac23;
-  --warning: #fbb315;
-  --serious: #f18a59;
-  --critical: #dc3c3d;
-  --success-text: #006c10;
-  --critical-text: #b42324;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #0b0b0b;
-    --surface: #191919;
-    --ink: #efefef;
-    --ink-2: #9c9c9c;
-    --grid: #303030;
-    --axis: #474747;
-    --border: rgba(255, 255, 255, 0.1);
-    --hover: rgba(255, 255, 255, 0.05);
-
-    --brand: #818cf8;
-    --brand-ink: #0b0b0b;
-
-    --series-1: #338ced;
-    --series-1-track: #0e3d7e;
-    --series-1-wash: rgba(51, 140, 237, 0.14);
-
-    --success-text: #53c556;
-    --critical-text: #eb6263;
-  }
+  --border: var(--line);
+  --success-text: var(--good-text);
+  --serious: var(--warning);
 }
 
 @theme inline {
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-grid: var(--grid);
   --color-axis: var(--axis);
-  --color-line: var(--border);
+  --color-line: var(--line);
   --color-hover: var(--hover);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-voice: var(--voice);
+  --color-voice-ink: var(--voice-ink);
   --color-series-1: var(--series-1);
   --color-series-1-track: var(--series-1-track);
   --color-good: var(--good);
   --color-warning: var(--warning);
-  --color-serious: var(--serious);
+  --color-serious: var(--warning);
   --color-critical: var(--critical);
-  --color-success-text: var(--success-text);
+  --color-success-text: var(--good-text);
+  --color-warning-text: var(--warning-text);
   --color-critical-text: var(--critical-text);
 }
 
@@ -79,7 +41,58 @@ body {
   @apply bg-page text-ink font-sans antialiased;
 }
 
+/* Foco visible con el teclado (accesibilidad) */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 /* Números en columnas alineados */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ─── Ventana modal ─────────────────────────────────────────────────────────
+   Entrada con @starting-style (sin JS). La salida es inmediata: React desmonta
+   el <dialog> al cerrarse. overscroll-behavior evita que la página de fondo se mueva. */
+.voxa-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.voxa-dialog[open] {
+  opacity: 1;
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: none;
+
+    @starting-style {
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+}
+
+.voxa-dialog::backdrop {
+  background-color: rgb(15 18 24 / 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.voxa-dialog[open]::backdrop {
+  transition: background-color 200ms ease-out;
+
+  @starting-style {
+    background-color: rgb(15 18 24 / 0);
+  }
 }

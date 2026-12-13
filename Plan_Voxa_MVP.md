@@ -82,7 +82,7 @@ Implementar únicamente si el flujo principal ya funciona:
 -   Comparación entre periodos.
 -   Alertas por proximidad al límite de presupuesto.
 -   Tendencias de gasto.
--   Autenticación con Amazon Cognito.
+-   Autenticación con Amazon Cognito (pasa a ser una fase propia: ver "Fase de autenticación" en el plan de trabajo).
 -   Resumen financiero hablado.
 
 ### Fuera del alcance del hackathon
@@ -460,9 +460,112 @@ web, sin cambiar lo que ya funciona.
 -   No cambiar la lógica ni la API: solo presentación.
 -   En la app móvil, evitar paquetes nativos nuevos (obligarían a recompilar el APK con EAS);
     si se necesitan (por ejemplo, fuentes nuevas), hacer una sola compilación al final de la fase.
+    **Actualización:** esa compilación se mueve al final de la fase de autenticación, que agrega
+    `expo-secure-store` (nativo); así se compila una sola vez con todo.
 -   Después del rediseño, volver a probar el flujo completo de la demo.
 
 **Entregable:** app móvil y panel web con diseño final, sin regresiones.
+
+### Fase de autenticación --- login y registro (backend, móvil y web)
+
+**Cuándo:** después del rediseño y antes de la fase de fixes. Las pantallas nuevas
+usan los tokens de diseño y a Rufo, así que el rediseño debe estar cerrado.
+
+**Objetivo:** que cada persona tenga su cuenta y vea solo sus datos, en el móvil y en
+la web, con la misma cuenta. Hoy todo se guarda con un usuario fijo (`USER_ID = "001"`).
+
+**Decisiones:**
+
+-   **Amazon Cognito User Pool** con correo y contraseña, y verificación por código
+    enviado al correo. Se crea en el template de SAM, igual que el resto de la infraestructura.
+-   **API Gateway valida el token** con un *Cognito authorizer* en todas las rutas.
+    La Lambda ya no recibe peticiones sin sesión.
+-   **El usuario sale del token**: el backend usa el `sub` de Cognito como `userId` en
+    lugar de `"001"`. El cliente nunca envía su propio `userId`.
+-   **Cliente de autenticación sin paquetes nativos**: las apps llaman a la API pública de
+    Cognito con `fetch` (registro, confirmación, inicio de sesión y renovación del token).
+    Así no hace falta recompilar por la librería de autenticación.
+-   **Guardar la sesión en el móvil con `expo-secure-store`**. Es nativo: se agrega en la
+    misma compilación EAS del rediseño, para hacer **una sola compilación** al final de esta fase.
+
+**Backend:**
+
+-   [ ] Agregar al template de SAM el User Pool, el App Client (sin secreto, con
+    `USER_PASSWORD_AUTH` y `REFRESH_TOKEN_AUTH`) y el *authorizer* en API Gateway.
+-   [ ] Reemplazar `USER_ID` por una función que lea el `sub` del token, en las 5 Lambdas
+    (chat, transactions, categories, budgets, insights).
+-   [ ] Crear las categorías predeterminadas la primera vez que un usuario nuevo entra.
+-   [ ] Migrar los datos de `USER#001` a la cuenta de demostración (script que copia los registros).
+-   [ ] Desplegar y probar con Postman: sin token responde 401, con token solo trae lo del dueño.
+
+**App móvil:**
+
+-   [ ] Pantallas de inicio de sesión, registro y verificación del código (grupo `(auth)` en
+    Expo Router), con Rufo y los tokens de diseño.
+-   [ ] Proteger el chat: sin sesión, la app abre el inicio de sesión.
+-   [ ] Enviar `Authorization: Bearer <token>` en cada llamada y renovar el token cuando venza.
+-   [ ] Cerrar sesión (desde el encabezado del chat).
+-   [ ] Mensajes de error claros: correo ya registrado, contraseña débil, código incorrecto, sin conexión.
+
+**Panel web:**
+
+-   [ ] Páginas `/login`, `/registro` y `/verificar`, con el mismo diseño del panel.
+-   [ ] Proteger todas las rutas del panel y redirigir al inicio de sesión sin sesión.
+-   [ ] Enviar el token en `lib/api.ts` y renovarlo cuando venza.
+-   [ ] Cerrar sesión desde la barra lateral, mostrando el correo de la cuenta.
+
+**Pruebas:**
+
+-   [ ] Registrar una cuenta nueva en el móvil y entrar con ella en la web.
+-   [ ] Dos cuentas distintas no ven los datos de la otra (gastos, categorías, presupuestos, insights).
+-   [ ] Un gasto dicho por voz aparece en el panel de la misma cuenta.
+-   [ ] Compilación EAS `preview` con `expo-secure-store` e íconos nuevos, probada en Android físico.
+
+**Reglas de la fase:**
+
+-   No guardar contraseñas ni tokens en el código ni en el repositorio.
+-   No cambiar la lógica del chat: solo cambia de dónde sale el usuario.
+-   La cuenta de demostración debe tener los datos de la demo antes del Día 4.
+
+**Entregable:** registro e inicio de sesión funcionando en el móvil y la web, con los
+datos separados por usuario.
+
+### Fase de fixes --- estabilización antes de la demo
+
+**Cuándo:** después de la autenticación y antes de las pruebas finales del Día 4.
+
+**Objetivo:** cerrar los errores conocidos y los que aparezcan al probar el rediseño y
+la autenticación, sin agregar funciones nuevas.
+
+**Errores conocidos:**
+
+-   [ ] Presupuestos por voz: si falta la categoría o el monto, Voxa pregunta pero no recuerda
+    la respuesta (el `pending` solo existe para gastos). Agregar el pendiente de presupuesto.
+-   [ ] Verificar que un gasto registrado por voz se refleje en el dashboard (pendiente del Día 3).
+-   [ ] Escribir siempre "Voxa" con V: el reconocimiento de voz en español no distingue V de B y
+    puede transcribir "Boxa" o "Bosa". Darle "Voxa" como pista al reconocedor (`contextualStrings`
+    en `expo-speech-recognition`) y corregir la transcripción antes de mostrarla y enviarla
+    (también en la transcripción en vivo). Detalle pequeño, pero se nota en la demo.
+-   [ ] Migrar el runtime de las Lambdas de `nodejs20.x` (obsoleto) a `nodejs24.x`.
+-   [ ] Web: reemplazar `confirm()` y `alert()` del navegador por el modal de Voxa al eliminar.
+-   [ ] Web: dividir el bundle (más de 500 kB): cargar las gráficas solo en las páginas que las usan.
+-   [ ] Web: resolver los avisos de lint (`set-state-in-effect` en `useApi`,
+    `only-export-components` en `TableToggle` y `SpendingChart`).
+-   [ ] Repositorio: decidir qué hacer con `.expo/` y el `tsconfig.json` de la raíz (sin seguimiento).
+
+**Errores encontrados en pruebas:**
+
+-   [ ] Anotar aquí cada error que salga al probar en el Android físico y el navegador:
+    cómo reproducirlo, qué se esperaba y qué pasó.
+
+**Reglas de la fase:**
+
+-   Un fix a la vez, con su prueba: reproducir el error, corregirlo y volver a probarlo.
+-   Priorizar lo que se ve en el guion de la demo.
+-   Nada de funciones nuevas: si algo no es un error, va a la lista de después del hackathon.
+-   Al terminar, repetir el flujo completo de la demo en el teléfono y en la web.
+
+**Entregable:** lista de errores conocidos cerrada y flujo de la demo estable.
 
 ### Día 4 --- Lunes 14: pruebas y presentación
 

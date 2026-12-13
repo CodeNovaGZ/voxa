@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { currentMonth, monthLabel, shiftMonth } from '../lib/format'
+import { Icon, type IconName } from './Icon'
+import { Rufo, type RufoMood } from './Rufo'
 
 // ─── Encabezado de página con la fila de filtros ──────────────────────────────
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {subtitle && <p className="text-sm text-ink-2">{subtitle}</p>}
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-ink-2">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -19,15 +21,18 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
 
 export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   const isCurrent = month >= currentMonth()
-  const btn = 'rounded-md px-2.5 py-1.5 text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
+  const btn =
+    'flex h-9 w-9 items-center justify-center rounded-full text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
   return (
-    <div className="flex items-center rounded-lg border border-line bg-surface">
+    <div className="flex items-center rounded-full border border-line bg-surface p-0.5">
       <button className={btn} onClick={() => onChange(shiftMonth(month, -1))} aria-label="Mes anterior">
-        ‹
+        <Icon name="chevronLeft" />
       </button>
-      <span className="min-w-36 text-center text-sm font-medium capitalize">{monthLabel(month)}</span>
+      <span className="min-w-36 text-center text-sm font-medium capitalize" aria-live="polite">
+        {monthLabel(month)}
+      </span>
       <button className={btn} onClick={() => onChange(shiftMonth(month, 1))} disabled={isCurrent} aria-label="Mes siguiente">
-        ›
+        <Icon name="chevronRight" />
       </button>
     </div>
   )
@@ -47,10 +52,10 @@ export function Card({
   className?: string
 }) {
   return (
-    <section className={`rounded-xl border border-line bg-surface p-5 ${className}`}>
+    <section className={`rounded-2xl border border-line bg-surface p-5 ${className}`}>
       {(title || action) && (
-        <div className="mb-4 flex items-center justify-between gap-2">
-          {title && <h2 className="text-sm font-semibold">{title}</h2>}
+        <div className="mb-4 flex min-h-8 items-center justify-between gap-2">
+          {title && <h2 className="font-semibold">{title}</h2>}
           {action}
         </div>
       )}
@@ -61,33 +66,73 @@ export function Card({
 
 // ─── Botones ──────────────────────────────────────────────────────────────────
 
+const BUTTON = {
+  primary: 'bg-brand text-brand-ink hover:brightness-110',
+  ghost: 'border border-line bg-surface text-ink hover:bg-hover',
+  danger: 'text-critical-text hover:bg-hover',
+  quiet: 'text-ink-2 hover:bg-hover hover:text-ink',
+}
+
 export function Button({
   variant = 'primary',
+  icon,
   className = '',
+  children,
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' }) {
-  const styles = {
-    primary: 'bg-brand text-brand-ink hover:opacity-90',
-    ghost: 'border border-line bg-surface text-ink hover:bg-hover',
-    danger: 'text-critical-text hover:bg-hover',
-  }[variant]
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTON; icon?: IconName }) {
   return (
     <button
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-[filter,background-color] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON[variant]} ${className}`}
       {...props}
-    />
+    >
+      {icon && <Icon name={icon} size={16} />}
+      {children}
+    </button>
   )
 }
 
-export const inputClass =
-  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus:border-brand focus:outline-none'
+/** Botón solo con ícono (acciones de fila). `label` es lo que lee el lector de pantalla. */
+export function IconButton({
+  icon,
+  label,
+  variant = 'quiet',
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconName; label: string; variant?: 'quiet' | 'danger' }) {
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-full ${BUTTON[variant]}`}
+      {...props}
+    >
+      <Icon name={icon} size={16} />
+    </button>
+  )
+}
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+/** Enlace pequeño en el encabezado de una tarjeta ("Ver todos"). */
+export const cardLinkClass = 'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-hover hover:text-ink'
+
+export const inputClass =
+  'w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus:border-brand focus:outline-none focus-visible:outline-none focus:ring-3 focus:ring-brand/20'
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium text-ink-2">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
       {children}
+      {hint && <span className="mt-1 block text-xs text-ink-2">{hint}</span>}
     </label>
+  )
+}
+
+/** Error de un formulario: qué falló y cómo arreglarlo. */
+export function FormError({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 text-sm text-critical-text" role="alert">
+      <Icon name="alert" size={16} className="mt-0.5" />
+      {children}
+    </p>
   )
 }
 
@@ -95,13 +140,16 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-sm" role="alert">
-      <span>
-        <span aria-hidden>⛔ </span>
-        <span className="font-semibold">Error:</span> {message}
-      </span>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4" role="alert">
+      <p className="flex items-center gap-3 text-sm">
+        <Rufo mood="alerta" size={44} />
+        <span>
+          <span className="block font-semibold">No se pudieron cargar los datos</span>
+          <span className="text-ink-2">{message}. Revisa tu conexión e inténtalo de nuevo.</span>
+        </span>
+      </p>
       {onRetry && (
-        <Button variant="ghost" onClick={onRetry}>
+        <Button variant="ghost" icon="refresh" onClick={onRetry}>
           Reintentar
         </Button>
       )}
@@ -109,43 +157,102 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   )
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-6 text-center text-sm text-ink-2">{children}</p>
+/**
+ * Estado vacío: dice qué falta y, si se puede, ofrece la acción para llenarlo.
+ * `rufo` muestra a la mascota con ese ánimo; `icon`, un ícono pequeño (para casos más neutros).
+ */
+export function Empty({ children, action, icon, rufo }: { children: ReactNode; action?: ReactNode; icon?: IconName; rufo?: RufoMood }) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+      {rufo && <Rufo mood={rufo} size={rufo === 'completo' ? 64 : 72} />}
+      {!rufo && icon && (
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand">
+          <Icon name={icon} size={20} />
+        </span>
+      )}
+      <p className="max-w-sm text-sm text-ink-2">{children}</p>
+      {action}
+    </div>
+  )
 }
 
-export function Loading() {
-  return <p className="py-10 text-center text-sm text-ink-2">Cargando…</p>
+/** Mientras llega la primera respuesta: bloques grises con la forma del contenido. */
+export function Loading({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="space-y-3 py-2" role="status" aria-label="Cargando">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-12 animate-pulse rounded-xl bg-surface-2" style={{ animationDelay: `${i * 120}ms` }} />
+      ))}
+    </div>
+  )
 }
 
 /** Mientras se recargan los datos, lo anterior queda visible y atenuado (sin saltos). */
 export function Refreshing({ loading, children }: { loading: boolean; children: ReactNode }) {
-  return <div className={`transition-opacity ${loading ? 'opacity-50' : ''}`}>{children}</div>
+  return (
+    <div className={`transition-opacity ${loading ? 'opacity-50' : ''}`} aria-busy={loading}>
+      {children}
+    </div>
+  )
 }
 
-// ─── Ventana modal ────────────────────────────────────────────────────────────
+// ─── Ventana modal (<dialog> nativo) ──────────────────────────────────────────
 
+/**
+ * Se abre al montarse. Se cierra con Esc, con clic fuera (closedby="any"), o con el botón ✕;
+ * en todos los casos avisa con onClose. El navegador atrapa el foco dentro mientras está abierta.
+ */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    dialog.showModal()
+    // showModal enfoca el primer botón (el ✕); preferimos el primer campo del formulario
+    dialog.querySelector<HTMLElement>('input, select, textarea')?.focus()
+
+    // Safari aún no soporta closedby: cerramos a mano si el clic cae fuera del cuadro
+    const onClick = (event: MouseEvent) => {
+      if ('closedBy' in HTMLDialogElement.prototype || event.target !== dialog) return
+      const r = dialog.getBoundingClientRect()
+      const inside = r.top <= event.clientY && event.clientY <= r.bottom && r.left <= event.clientX && event.clientX <= r.right
+      if (!inside) dialog.close()
+    }
+    dialog.addEventListener('click', onClick)
+    return () => dialog.removeEventListener('click', onClick)
+  }, [])
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={onClose}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    <dialog
+      ref={ref}
+      {...({ closedby: 'any' } as object)}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      className="voxa-dialog m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-6 text-ink shadow-2xl"
     >
-      <div
-        className="w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-xl"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-md px-2 text-ink-2 hover:bg-hover" aria-label="Cerrar">
-            ✕
-          </button>
-        </div>
-        {children}
+      <div className="mb-5 flex items-center justify-between gap-2">
+        <h2 id={titleId} className="text-lg font-semibold">
+          {title}
+        </h2>
+        <IconButton icon="close" label="Cerrar" onClick={() => ref.current?.close()} />
       </div>
+      {children}
+    </dialog>
+  )
+}
+
+/** Pie de un formulario dentro del modal: Cancelar + acción principal. */
+export function FormActions({ saving, onCancel, submitLabel = 'Guardar' }: { saving: boolean; onCancel: () => void; submitLabel?: string }) {
+  return (
+    <div className="flex justify-end gap-2 pt-3">
+      <Button type="button" variant="ghost" onClick={onCancel}>
+        Cancelar
+      </Button>
+      <Button type="submit" disabled={saving}>
+        {saving ? 'Guardando…' : submitLabel}
+      </Button>
     </div>
   )
 }

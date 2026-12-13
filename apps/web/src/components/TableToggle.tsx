@@ -1,15 +1,17 @@
 import { useState, type ReactNode } from 'react'
+import { Icon } from './Icon'
 
 /** Alterna entre la gráfica y su versión en tabla (accesible y fácil de copiar). */
 export function useTableToggle() {
   const [showTable, setShowTable] = useState(false)
   const toggle: ReactNode = (
     <button
-      className="rounded-md px-2 py-1 text-xs text-ink-2 hover:bg-hover hover:text-ink"
+      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 hover:bg-hover hover:text-ink"
       onClick={() => setShowTable((v) => !v)}
       aria-pressed={showTable}
     >
-      {showTable ? '📈 Ver gráfica' : '📋 Ver tabla'}
+      <Icon name={showTable ? 'chart' : 'table'} size={16} />
+      {showTable ? 'Ver gráfica' : 'Ver tabla'}
     </button>
   )
   return { showTable, toggle }
@@ -32,7 +34,7 @@ export function DataTable({ headers, rows }: { headers: string[]; rows: ReactNod
           {rows.map((row, r) => (
             <tr key={r} className="border-b border-line last:border-0">
               {row.map((cell, i) => (
-                <td key={i} className={`py-1.5 ${i > 0 ? 'text-right tabular' : ''}`}>
+                <td key={i} className={`py-2 ${i > 0 ? 'text-right tabular' : ''}`}>
                   {cell}
                 </td>
               ))}

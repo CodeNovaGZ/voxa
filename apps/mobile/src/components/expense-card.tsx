@@ -1,17 +1,21 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
+import { Icon, type IconName } from '@/components/icon';
+import { radius, space, useTheme, type Palette } from '@/theme';
 import type { PendingExpense } from '@/services/api';
 
 // Las categorías vienen del backend en inglés (FOOD, TRANSPORT...): aquí las traducimos.
-const CATEGORIES: Record<string, { label: string; emoji: string }> = {
-  FOOD: { label: 'Alimentación', emoji: '🍽️' },
-  TRANSPORT: { label: 'Transporte', emoji: '🚗' },
-  ENTERTAINMENT: { label: 'Entretenimiento', emoji: '🎬' },
-  HEALTH: { label: 'Salud', emoji: '💊' },
-  EDUCATION: { label: 'Educación', emoji: '📚' },
-  SHOPPING: { label: 'Compras', emoji: '🛍️' },
-  SERVICES: { label: 'Servicios', emoji: '💡' },
-  OTHER: { label: 'Otros', emoji: '📦' },
+const CATEGORIES: Record<string, string> = {
+  FOOD: 'Alimentación',
+  TRANSPORT: 'Transporte',
+  ENTERTAINMENT: 'Entretenimiento',
+  HEALTH: 'Salud',
+  EDUCATION: 'Educación',
+  SHOPPING: 'Compras',
+  SERVICES: 'Servicios',
+  OTHER: 'Otros',
 };
 
 export function formatCOP(value: number): string {
@@ -32,9 +36,26 @@ function formatDate(date?: string | null): string {
   return `${d} ${months[m - 1]} ${y}`;
 }
 
+function categoryOf(expense?: PendingExpense): { label: string; icon: IconName } {
+  const key = expense?.category ?? '';
+  return key in CATEGORIES
+    ? { label: CATEGORIES[key], icon: key as IconName }
+    : { label: key || 'Sin categoría', icon: 'unknown' };
+}
+
+type Status = 'pending' | 'saved' | 'updated' | 'cancelled';
+
+// Encabezado de la tarjeta según su estado: ícono + texto (nunca solo color)
+const STATUS: Record<Status, { icon: IconName; color: keyof Palette; one: string; many: (n: number) => string }> = {
+  pending: { icon: 'wave', color: 'brand', one: '¿Lo guardo así?', many: (n) => `${n} gastos, ¿los guardo así?` },
+  saved: { icon: 'check', color: 'goodText', one: 'Gasto guardado', many: (n) => `${n} gastos guardados` },
+  updated: { icon: 'edit', color: 'brand', one: 'Gasto corregido', many: (n) => `${n} gastos corregidos` },
+  cancelled: { icon: 'close', color: 'ink2', one: 'Cancelado', many: () => 'Cancelado' },
+};
+
 interface Props {
   expenses: PendingExpense[];
-  status: 'pending' | 'saved' | 'updated' | 'cancelled';
+  status: Status;
   /** Solo la tarjeta pendiente más reciente muestra los botones */
   showActions?: boolean;
   busy?: boolean;
@@ -42,104 +63,111 @@ interface Props {
   onCancel?: () => void;
 }
 
-function categoryOf(expense: PendingExpense) {
+function CategoryBadge({ icon }: { icon: IconName }) {
+  const { c } = useTheme();
   return (
-    CATEGORIES[expense.category ?? ''] ?? {
-      label: expense.category ?? 'Sin categoría',
-      emoji: '❔',
-    }
-  );
-}
-
-export function ExpenseCard({ expenses, status, showActions, busy, onConfirm, onCancel }: Props) {
-  const multiple = expenses.length > 1;
-  const missingAmount = expenses.some((e) => !e.amount);
-  const total = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
-  const title =
-    status === 'updated'
-      ? '✏️ Gasto corregido'
-      : status === 'saved'
-      ? multiple ? `✅ ${expenses.length} gastos registrados` : '✅ Gasto registrado'
-      : status === 'cancelled'
-        ? '✖️ Cancelado'
-        : multiple ? `📝 ${expenses.length} gastos · ¿Es correcto?` : '📝 ¿Es correcto?';
-
-  return (
-    <View style={[styles.card, status === 'cancelled' && styles.cancelled]}>
-      <View style={styles.headerRow}>
-        <Text style={styles.title}>{title}</Text>
-      </View>
-
-      {multiple ? (
-        // Varios gastos: una fila por gasto y el total al final
-        <>
-          {expenses.map((expense, i) => {
-            const category = categoryOf(expense);
-            return (
-              <View key={i} style={[styles.item, i > 0 && styles.itemDivider]}>
-                <View style={styles.itemText}>
-                  <Text style={styles.itemTitle} numberOfLines={1}>
-                    {category.emoji} {expense.description || category.label}
-                  </Text>
-                  <Text style={styles.itemMeta}>
-                    {category.label} · {formatDate(expense.date)}
-                  </Text>
-                </View>
-                <Text style={styles.itemAmount}>{expense.amount ? formatCOP(expense.amount) : '¿Monto?'}</Text>
-              </View>
-            );
-          })}
-          <View style={[styles.row, styles.totalRow]}>
-            <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalValue}>{formatCOP(total)}</Text>
-          </View>
-        </>
-      ) : (
-        // Un solo gasto: monto grande y detalle
-        <>
-          <Text style={styles.amount}>{expenses[0]?.amount ? formatCOP(expenses[0].amount) : 'Monto no indicado'}</Text>
-          <Row label="Categoría" value={`${categoryOf(expenses[0]).emoji} ${categoryOf(expenses[0]).label}`} />
-          {!!expenses[0]?.description && <Row label="Descripción" value={expenses[0].description} />}
-          <Row label="Fecha" value={formatDate(expenses[0]?.date)} />
-        </>
-      )}
-
-      {status === 'pending' && showActions && (
-        <>
-          <View style={styles.actions}>
-            {busy ? (
-              <ActivityIndicator color="#6366f1" />
-            ) : (
-              <>
-                <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={onCancel}>
-                  <Text style={styles.cancelText}>Cancelar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.button, styles.confirmButton, missingAmount && styles.disabled]}
-                  onPress={onConfirm}
-                  disabled={missingAmount}
-                >
-                  <Text style={styles.confirmText}>{multiple ? 'Confirmar todos' : 'Confirmar'}</Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
-          <Text style={styles.hint}>
-            {multiple
-              ? 'O dime qué corregir: “el almuerzo fueron 20.000”, “quita el segundo”…'
-              : 'O dime qué corregir: “fueron 35.000”, “es transporte”…'}
-          </Text>
-        </>
-      )}
+    <View style={[styles.badge, { backgroundColor: c.brandSoft }]}>
+      <Icon name={icon} size={18} color={c.brand} />
     </View>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+export function ExpenseCard({ expenses, status, showActions, busy, onConfirm, onCancel }: Props) {
+  const { c } = useTheme();
+  const multiple = expenses.length > 1;
+  const missingAmount = expenses.some((e) => !e.amount);
+  const total = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+  const s = STATUS[status];
+  const single = expenses[0];
+  const category = categoryOf(single);
+
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: c.surface, borderColor: c.line },
+        status === 'cancelled' && styles.cancelled,
+      ]}
+    >
+      <View style={styles.statusRow}>
+        <Icon name={s.icon} size={16} color={c[s.color]} />
+        <AppText variant="label" color={s.color}>
+          {multiple ? s.many(expenses.length) : s.one}
+        </AppText>
+      </View>
+
+      {multiple ? (
+        // Varios gastos: una fila por gasto y el total al final
+        <View>
+          {expenses.map((expense, i) => {
+            const cat = categoryOf(expense);
+            return (
+              <View key={i} style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                <CategoryBadge icon={cat.icon} />
+                <View style={styles.itemText}>
+                  <AppText variant="body" numberOfLines={1}>
+                    {expense.description || cat.label}
+                  </AppText>
+                  <AppText variant="caption" color="ink2">
+                    {cat.label}, {formatDate(expense.date).toLowerCase()}
+                  </AppText>
+                </View>
+                <AppText variant="headline" style={styles.tabular} color={expense.amount ? 'ink' : 'criticalText'}>
+                  {expense.amount ? formatCOP(expense.amount) : '¿Monto?'}
+                </AppText>
+              </View>
+            );
+          })}
+          <View style={[styles.totalRow, { borderTopColor: c.line }]}>
+            <AppText variant="label" color="ink2">
+              Total
+            </AppText>
+            <AppText variant="title" style={styles.tabular}>
+              {formatCOP(total)}
+            </AppText>
+          </View>
+        </View>
+      ) : (
+        // Un solo gasto: el monto es lo principal
+        <View style={styles.single}>
+          <AppText variant="amount" color={single?.amount ? 'ink' : 'criticalText'}>
+            {single?.amount ? formatCOP(single.amount) : 'Falta el monto'}
+          </AppText>
+          <View style={styles.meta}>
+            <CategoryBadge icon={category.icon} />
+            <View style={styles.itemText}>
+              <AppText variant="body" numberOfLines={2}>
+                {single?.description || category.label}
+              </AppText>
+              <AppText variant="caption" color="ink2">
+                {single?.description ? `${category.label}, ` : ''}
+                {formatDate(single?.date).toLowerCase()}
+              </AppText>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {status === 'pending' && showActions && (
+        <View style={styles.footer}>
+          <View style={styles.actions}>
+            <Button title="Cancelar" variant="secondary" onPress={onCancel} disabled={busy} style={styles.action} />
+            <Button
+              title={multiple ? 'Guardar todos' : 'Guardar'}
+              icon="check"
+              onPress={onConfirm}
+              loading={busy}
+              disabled={missingAmount}
+              style={styles.primaryAction}
+            />
+          </View>
+          <AppText variant="caption" color="ink2">
+            {multiple
+              ? 'O dime qué corregir: “el almuerzo fueron 20.000”, “quita el segundo”.'
+              : 'O dime qué corregir: “fueron 35.000”, “es transporte”.'}
+          </AppText>
+        </View>
+      )}
     </View>
   );
 }
@@ -147,120 +175,69 @@ function Row({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   card: {
     alignSelf: 'flex-start',
-    width: '85%',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    padding: 12,
-    marginBottom: 8,
-    gap: 6,
+    width: '88%',
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+    gap: space.md,
+    boxShadow: '0 1px 2px rgba(21, 25, 35, 0.05)',
   },
   cancelled: {
-    opacity: 0.5,
+    opacity: 0.55,
   },
-  headerRow: {
+  statusRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: space.xs + 2, // el ícono de 16 necesita un poco más de aire óptico
   },
-  title: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#4b5563',
+  single: {
+    gap: space.md,
   },
-  amount: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1f2937',
-  },
-  row: {
+  meta: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
+    alignItems: 'center',
+    gap: space.md,
+  },
+  badge: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 6,
-  },
-  itemDivider: {
-    borderTopWidth: 1,
-    borderTopColor: '#f3f4f6',
+    gap: space.md,
+    paddingVertical: space.sm,
   },
   itemText: {
     flex: 1,
+    gap: 2,
   },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1f2937',
-  },
-  itemMeta: {
-    fontSize: 12,
-    color: '#6b7280',
-  },
-  itemAmount: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1f2937',
+  tabular: {
+    fontVariant: ['tabular-nums'],
   },
   totalRow: {
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    paddingTop: 8,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: space.md,
+    marginTop: space.xs,
   },
-  totalLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#4b5563',
-  },
-  totalValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1f2937',
-  },
-  rowLabel: {
-    fontSize: 13,
-    color: '#6b7280',
-  },
-  rowValue: {
-    fontSize: 13,
-    color: '#1f2937',
-    flexShrink: 1,
-    textAlign: 'right',
+  footer: {
+    gap: space.sm,
   },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: 6,
-    minHeight: 36,
+    gap: space.sm,
   },
-  button: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+  action: {
+    flex: 1,
   },
-  cancelButton: {
-    backgroundColor: '#f3f4f6',
-  },
-  confirmButton: {
-    backgroundColor: '#6366f1',
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-  cancelText: {
-    color: '#374151',
-    fontWeight: '600',
-  },
-  confirmText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  hint: {
-    fontSize: 11,
-    color: '#9ca3af',
+  primaryAction: {
+    flex: 1.4, // la acción principal pesa más que Cancelar
   },
 });

@@ -58,16 +58,39 @@ Maicol no tiene experiencia previa con AWS. Debes:
 - [x] Verificar que un gasto nuevo se refleje en el dashboard (probado desde el panel; falta probar uno hecho por voz)
 
 ## Fase de rediseño (al cierre del desarrollo, antes de las pruebas del Día 4)
-- [ ] Identidad visual: paleta, tipografía, logo/ícono, tono de los mensajes
-- [ ] Tokens de diseño unificados entre móvil y web
-- [ ] Rediseño de la pantalla de conversación (burbujas, tarjeta de gasto, micrófono, estados)
-- [ ] Ícono, splash y nombre de la app móvil
-- [ ] Modo oscuro en la app móvil
-- [ ] Pulir panel web (dashboard, tablas, formularios, estados vacíos/error)
-- [ ] Accesibilidad (contraste, tamaños táctiles, lectores de pantalla)
-- [ ] Revisión en Android físico y navegador (escritorio y móvil)
+- [x] Identidad visual: paleta de Rufo (mascota zorro). Tinta #1B1F4B = marca y texto; Zorro #FF6B35 = micrófono/acción (en oscuro, botones naranja); Índigo #4B3FE4 = solo "escuchando" y gráficas; Menta #3DDC97 = guardado. Letra Onest, tono de tú
+- [x] Tokens de diseño unificados: `packages/tokens/tokens.json` (fuente única). Móvil lo importa en `src/theme`; la web usa `tokens.css` generado con `npm run build -w packages/tokens`
+- [x] Rediseño de la pantalla de conversación (burbujas, tarjeta de gasto, micrófono con onda según volumen, estados escuchando/pensando/hablando)
+- [x] Ícono, splash, ícono adaptativo y monocromo (generado desde Rufo) en app.json; favicon + manifest en la web. Fuente original: `voxa-assets/`. FALTA la compilación EAS preview para verlos en el teléfono
+- [x] Rufo en la app: cara del encabezado según estado (neutral/escuchando/analizando/celebrando/alerta) con expo-image (SVG, sin recompilar); en la web, en estados vacíos y errores
+- [x] Modo oscuro en la app móvil
+- [x] Pulir panel web (dashboard con total grande + franja de indicadores, íconos SVG sin emojis, modal con <dialog> nativo, estados vacíos con acción, carga con bloques, errores con reintentar)
+- [x] Accesibilidad: axe-core sin errores en las 7 vistas del panel (claro/oscuro, escritorio/móvil); teclado con foco visible y acciones con nombre; contraste AA en tokens; botones del móvil ≥44 px y crecen con letra grande; Rufo con etiqueta para TalkBack (en la web del móvil expo-image no pone alt: bug de expo-image, no afecta a Android)
+- [x] Revisión en navegador (escritorio 1366 px y móvil 390 px, claro/oscuro)
+- [ ] Revisión en Android físico (Maicol): onda del micrófono con la voz, caras de Rufo, modo oscuro, TalkBack. Ícono/splash se ven tras la compilación EAS de la fase de autenticación
+Íconos móvil: `expo-symbols` (Material Symbols en Android, se cargan por JS). Fuente: `@expo-google-fonts/onest`. Ninguno exige recompilar.
 Reglas: solo presentación (sin tocar lógica ni API); evitar paquetes nativos nuevos en móvil
-(o una sola recompilación EAS al final); volver a probar el flujo de la demo al terminar.
+(la recompilación EAS se hace al final de la fase de autenticación); volver a probar el flujo de la demo al terminar.
+
+## Fase de autenticación (después del rediseño)
+Cognito User Pool (correo + contraseña + código por correo) en el template SAM; Cognito authorizer en API Gateway;
+el backend usa el `sub` del token en lugar de `USER_ID = "001"`. Apps llaman a la API de Cognito con `fetch`
+(sin paquetes nativos); sesión en el móvil con `expo-secure-store` (nativo → UNA compilación EAS preview al final
+de esta fase, junto con los íconos del rediseño).
+- [ ] Backend: User Pool + App Client + authorizer; `sub` en las 5 Lambdas; categorías por defecto al primer ingreso; migrar USER#001 a la cuenta demo
+- [ ] Móvil: grupo (auth) con login/registro/verificar (Rufo + tokens); chat protegido; Bearer + renovación; cerrar sesión
+- [ ] Web: /login, /registro, /verificar; rutas protegidas; token en lib/api.ts; cerrar sesión en la barra lateral
+- [ ] Pruebas: misma cuenta en móvil y web; dos cuentas aisladas; gasto por voz visible en el panel; APK preview en Android
+
+## Fase de fixes (después de la autenticación, antes del Día 4)
+- [ ] Presupuesto por voz sin categoría/monto: recordar la respuesta (pending de presupuesto)
+- [ ] Verificar que un gasto por voz se refleje en el dashboard
+- [ ] "Voxa" siempre con V: pista `contextualStrings: ['Voxa']` en el reconocedor + corregir "Boxa"/"Bosa" en la transcripción (en vivo y final) antes de mostrar y enviar
+- [ ] Lambdas nodejs20.x → nodejs24.x
+- [ ] Web: modal de Voxa en vez de confirm()/alert(); dividir bundle (>500 kB, Recharts); avisos de lint
+- [ ] Repo: decidir sobre `.expo/` y `tsconfig.json` de la raíz
+- [ ] Errores encontrados al probar en Android y navegador (anotar cómo reproducirlos)
+Reglas: un fix a la vez con su prueba; nada de funciones nuevas; repetir la demo al terminar.
 
 ## Decisiones técnicas tomadas
 - Tabla DynamoDB: `Voxa-Main-dev` (single-table design, PK `USER#<id>`, SK `TRANSACTION#<fecha>#<uuid>`)

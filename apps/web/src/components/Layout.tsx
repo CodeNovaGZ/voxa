@@ -1,42 +1,46 @@
 import { NavLink, Outlet } from 'react-router'
+import { Icon, type IconName } from './Icon'
 
-const NAV = [
-  { to: '/', label: 'Dashboard', icon: '📊' },
-  { to: '/movimientos', label: 'Movimientos', icon: '🧾' },
-  { to: '/presupuestos', label: 'Presupuestos', icon: '🎯' },
-  { to: '/categorias', label: 'Categorías', icon: '🏷️' },
-  { to: '/insights', label: 'Insights', icon: '💡' },
+const NAV: Array<{ to: string; label: string; icon: IconName }> = [
+  { to: '/', label: 'Dashboard', icon: 'dashboard' },
+  { to: '/movimientos', label: 'Movimientos', icon: 'receipt' },
+  { to: '/presupuestos', label: 'Presupuestos', icon: 'target' },
+  { to: '/categorias', label: 'Categorías', icon: 'tag' },
+  { to: '/insights', label: 'Insights', icon: 'bulb' },
 ]
 
 export function Layout() {
   return (
     <div className="min-h-screen md:flex">
       {/* Navegación: barra lateral en escritorio, fila superior en móvil */}
-      <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-r md:border-b-0">
-        <div className="px-5 pt-5 pb-3">
-          <p className="text-xl font-bold">🎙️ Voxa</p>
-          <p className="text-xs text-ink-2">Panel financiero</p>
+      <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-r md:border-b-0">
+        <div className="flex items-center gap-3 px-5 pt-5 pb-4">
+          <img src="/favicon.svg" alt="" width={40} height={40} className="rounded-[11px]" />
+          <span>
+            <span className="block text-base leading-tight font-semibold">Voxa</span>
+            <span className="block text-xs text-ink-2">Panel financiero</span>
+          </span>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col">
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col" aria-label="Secciones">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
               to={{ pathname: item.to, search: window.location.search }}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap ${
-                  isActive ? 'bg-brand font-semibold text-brand-ink' : 'text-ink-2 hover:bg-hover hover:text-ink'
+                `flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors ${
+                  isActive ? 'bg-brand-soft font-semibold text-brand' : 'text-ink-2 hover:bg-hover hover:text-ink'
                 }`
               }
             >
-              <span aria-hidden>{item.icon}</span>
+              <Icon name={item.icon} />
               {item.label}
             </NavLink>
           ))}
         </nav>
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
+      <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
         <div className="mx-auto max-w-6xl">
           <Outlet />
         </div>

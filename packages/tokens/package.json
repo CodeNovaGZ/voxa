@@ -1,0 +1,14 @@
+{
+  "name": "@voxa/tokens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tokens de diseño de Voxa (fuente única para móvil y web)",
+  "main": "tokens.json",
+  "exports": {
+    ".": "./tokens.json",
+    "./tokens.css": "./tokens.css"
+  },
+  "scripts": {
+    "build": "node build-css.mjs"
+  }
+}

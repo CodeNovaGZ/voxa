@@ -1,12 +1,13 @@
 import type { BudgetStatus, Category } from '../lib/api'
 import { cop } from '../lib/format'
+import { Icon } from './Icon'
 import { CategoryLabel } from './ui'
 
 // Estado del presupuesto: color + ícono + texto (nunca solo color)
 const BUDGET_STATUS = {
-  OK: { label: 'En orden', icon: '✅', fill: 'var(--series-1)' },
-  WARNING: { label: 'Cerca del límite', icon: '⚠️', fill: 'var(--warning)' },
-  EXCEEDED: { label: 'Superado', icon: '⛔', fill: 'var(--critical)' },
+  OK: { label: 'En orden', icon: 'check', text: 'text-ink-2', fill: 'var(--series-1)' },
+  WARNING: { label: 'Cerca del límite', icon: 'warning', text: 'text-warning-text', fill: 'var(--warning)' },
+  EXCEEDED: { label: 'Superado', icon: 'alert', text: 'text-critical-text', fill: 'var(--critical)' },
 } as const
 
 interface Props {
@@ -27,15 +28,15 @@ export function BudgetMeter({ budget, category, actions }: Props) {
           <CategoryLabel name={category?.name ?? budget.categoryId} color={category?.color} icon={category?.icon} />
         </span>
         <span className="flex items-center gap-3">
-          <span className="text-xs text-ink-2">
-            <span aria-hidden>{status.icon}</span> {status.label}
+          <span className={`inline-flex items-center gap-1 text-xs font-medium ${status.text}`}>
+            <Icon name={status.icon} size={14} /> {status.label}
           </span>
           {actions}
         </span>
       </div>
 
       <div
-        className="h-2 overflow-hidden rounded-full"
+        className="h-2.5 overflow-hidden rounded-full"
         style={{ backgroundColor: 'var(--series-1-track)' }}
         role="meter"
         aria-valuemin={0}

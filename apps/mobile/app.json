@@ -7,8 +7,8 @@
     "icon": "./assets/images/icon.png",
     "scheme": "voxa",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F5F5F9",
     "ios": {
-      "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.voxa.app",
       "infoPlist": {
         "NSSpeechRecognitionUsageDescription": "Voxa convierte tu voz en texto para registrar tus gastos.",
@@ -17,9 +17,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
+        "backgroundColor": "#1B1F4B",
+        "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -37,9 +36,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#1B1F4B",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 200,
+          "dark": {
+            "backgroundColor": "#12142E",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       [

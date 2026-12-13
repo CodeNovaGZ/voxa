@@ -1,0 +1,66 @@
+/* Generado por packages/tokens/build-css.mjs desde tokens.json: no editar a mano. */
+:root {
+  color-scheme: light;
+  --page: #F5F5F9;
+  --surface: #FFFFFF;
+  --surface-2: #ECEDF4;
+  --ink: #1B1F4B;
+  --ink-2: #5A5F7D;
+  --line: #E2E3ED;
+  --hover: rgba(27, 31, 75, 0.05);
+  --brand: #1B1F4B;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #E7E8F3;
+  --accent: #FF6B35;
+  --accent-ink: #1B1F4B;
+  --accent-text: #C2410C;
+  --voice: #4B3FE4;
+  --voice-ink: #FFFFFF;
+  --good: #3DDC97;
+  --good-text: #0F7A4D;
+  --warning: #F5B941;
+  --warning-text: #8F5A00;
+  --critical: #C8243F;
+  --critical-text: #C8243F;
+  --series-1: #4B3FE4;
+  --series-1-track: #DEDBFB;
+  --series-1-wash: rgba(75, 63, 228, 0.10);
+  --grid: #E7E8F0;
+  --axis: #C4C6D6;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #12142E;
+    --surface: #1C2050;
+    --surface-2: #262A5E;
+    --ink: #EEF0FA;
+    --ink-2: #A3A7C7;
+    --line: #2E3368;
+    --hover: rgba(238, 240, 250, 0.06);
+    --brand: #FF7A4A;
+    --brand-ink: #12142E;
+    --brand-soft: #2E2A55;
+    --accent: #FF7A4A;
+    --accent-ink: #12142E;
+    --accent-text: #FF7A4A;
+    --voice: #8C84FF;
+    --voice-ink: #12142E;
+    --good: #3DDC97;
+    --good-text: #3DDC97;
+    --warning: #F5B941;
+    --warning-text: #F5B941;
+    --critical: #FF7A8A;
+    --critical-text: #FF7A8A;
+    --series-1: #8C84FF;
+    --series-1-track: #2F3070;
+    --series-1-wash: rgba(140, 132, 255, 0.16);
+    --grid: #272B5C;
+    --axis: #3F4478;
+  }
+}
