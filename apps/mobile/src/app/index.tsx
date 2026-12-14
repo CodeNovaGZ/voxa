@@ -20,6 +20,7 @@ import {
 } from '@/services/api';
 import { say, stopSpeaking, useIsSpeaking } from '@/services/speech';
 import { auth, useSession } from '@/services/auth';
+import { NEXT_THEME, setTheme, useThemeChoice, type ThemeChoice } from '@/services/theme';
 import { firstName } from '@voxa/auth';
 
 type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'deleted' | 'cancelled';
@@ -52,9 +53,16 @@ function errorText(err: unknown): string {
     : detail || 'Algo salió mal. Intenta de nuevo.';
 }
 
+const THEME_BUTTON: Record<ThemeChoice, { icon: 'themeSystem' | 'themeLight' | 'themeDark'; label: string }> = {
+  system: { icon: 'themeSystem', label: 'Tema: como el sistema' },
+  light: { icon: 'themeLight', label: 'Tema: claro' },
+  dark: { icon: 'themeDark', label: 'Tema: oscuro' },
+};
+
 export default function ChatScreen() {
   const { c } = useTheme();
   const session = useSession();
+  const theme = useThemeChoice();
 
   // Cerrar sesión borra la sesión guardada; el layout raíz vuelve solo al inicio de sesión
   const confirmSignOut = () =>
@@ -249,6 +257,17 @@ export default function ChatScreen() {
             {session?.email ?? 'Tu asistente financiero'}
           </AppText>
         </View>
+        {/* Tema: cada toque pasa a la siguiente opción (sistema → claro → oscuro) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={THEME_BUTTON[theme].label}
+          accessibilityHint="Toca para cambiar el tema"
+          onPress={() => setTheme(NEXT_THEME[theme])}
+          hitSlop={4}
+          style={({ pressed }) => [styles.signOut, { backgroundColor: pressed ? c.surface2 : 'transparent' }]}
+        >
+          <Icon name={THEME_BUTTON[theme].icon} size={22} color={c.ink2} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Cerrar sesión"

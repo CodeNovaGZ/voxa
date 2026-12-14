@@ -554,7 +554,7 @@ la autenticación, sin agregar funciones nuevas.
     de panel (logo arriba, lista de enlaces con ícono, cuenta abajo). Proponer una navegación
     con la identidad de Rufo (por ejemplo, un riel compacto o una barra flotante) que funcione
     con teclado, en celular y en modo oscuro, sin perder claridad sobre en qué página estás.
--   [ ] Botón para cambiar el tema (claro, oscuro o el del sistema) en la app y en la web.
+-   [x] Botón para cambiar el tema (claro, oscuro o el del sistema) en la app y en la web.
     Hoy el tema sigue solo al sistema. Web: `tokens.css` usa `prefers-color-scheme`, así que
     `build-css.mjs` debe generar también `[data-theme="dark"]`/`[data-theme="light"]` y guardar
     la elección en `localStorage` (aplicarla antes de pintar para que no parpadee). Móvil:

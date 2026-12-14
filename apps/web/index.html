@@ -9,6 +9,18 @@
     <meta name="theme-color" content="#F5F5F9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#12142E" media="(prefers-color-scheme: dark)" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Tema elegido en el panel: se aplica antes de pintar para que no parpadee (ver src/lib/theme.ts) -->
+    <script>
+      try {
+        var t = localStorage.getItem('voxa.theme')
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.setAttribute('data-theme', t)
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            m.content = t === 'dark' ? '#12142E' : '#F5F5F9'
+          })
+        }
+      } catch (e) {}
+    </script>
     <title>Voxa — Panel financiero</title>
   </head>
   <body>

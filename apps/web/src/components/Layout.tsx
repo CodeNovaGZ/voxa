@@ -4,6 +4,13 @@ import { firstName } from '@voxa/auth'
 import { Icon, type IconName } from './Icon'
 import { Rufo } from './Rufo'
 import { auth, useSession } from '../lib/auth'
+import { setTheme, useTheme, type ThemeChoice } from '../lib/theme'
+
+const THEMES: Array<{ value: ThemeChoice; label: string; icon: IconName }> = [
+  { value: 'light', label: 'Claro', icon: 'sun' },
+  { value: 'dark', label: 'Oscuro', icon: 'moon' },
+  { value: 'system', label: 'Como el sistema', icon: 'monitor' },
+]
 
 const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/', label: 'Dashboard', icon: 'dashboard' },
@@ -73,19 +80,37 @@ function Dock() {
  */
 function AccountMenu() {
   const session = useSession()
+  const theme = useTheme()
   const name = firstName(session)
   const triggerId = useId()
+  const themeLabelId = useId()
   const menuId = useId().replace(/:/g, '') // los id con ":" no sirven en popovertarget
   const menuRef = useRef<HTMLDivElement>(null)
   const viaKeyboard = useRef(false)
   const [open, setOpen] = useState(false)
 
   // Navegadores sin focusgroup: roles de menú a mano (con focusgroup el navegador los infiere)
+  // y flechas arriba/abajo, Inicio y Fin para moverse entre opciones
   useEffect(() => {
     if ('focusGroup' in HTMLElement.prototype) return
-    const group = menuRef.current?.querySelector('[focusgroup]')
-    group?.setAttribute('role', 'menu')
-    group?.querySelectorAll('button').forEach((b) => b.setAttribute('role', 'menuitem'))
+    const group = menuRef.current?.querySelector<HTMLElement>('[focusgroup]')
+    if (!group) return
+    group.setAttribute('role', 'menu')
+    group.querySelectorAll('button:not([role])').forEach((b) => b.setAttribute('role', 'menuitem'))
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+      const items = [...group.querySelectorAll<HTMLButtonElement>('button')]
+      const current = items.indexOf(document.activeElement as HTMLButtonElement)
+      if (current < 0) return
+      const next =
+        event.key === 'Home' ? 0
+        : event.key === 'End' ? items.length - 1
+        : (current + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length
+      event.preventDefault()
+      items[next].focus({ preventScroll: true })
+    }
+    group.addEventListener('keydown', onKey)
+    return () => group.removeEventListener('keydown', onKey)
   }, [])
 
   const firstItem = () => menuRef.current?.querySelector<HTMLElement>('[focusgroup] button')
@@ -139,6 +164,27 @@ function AccountMenu() {
           <p className="truncate text-xs text-ink-2">{session?.email}</p>
         </div>
         <div {...({ focusgroup: 'menu nomemory' } as object)} aria-labelledby={triggerId} className="p-1.5">
+          {/* Tema: elegir no cierra el menú, así se ve el cambio y se puede probar otro */}
+          <p id={themeLabelId} className="px-3 pt-1.5 pb-1 text-xs font-medium text-ink-2">
+            Tema
+          </p>
+          <div role="group" aria-labelledby={themeLabelId}>
+            {THEMES.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={theme === t.value}
+                onPointerMove={(e) => e.currentTarget.focus()}
+                onClick={() => setTheme(t.value)}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-hover focus-visible:bg-hover"
+              >
+                <Icon name={t.icon} size={18} className="text-ink-2" />
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <hr aria-hidden="true" className="my-1.5 border-line" />
           <button
             type="button"
             onPointerMove={(e) => e.currentTarget.focus()}

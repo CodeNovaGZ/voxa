@@ -114,12 +114,19 @@ body {
   margin-inline: auto;
 }
 
+/* Dock en modo oscuro: por el sistema (si no se fijó claro) o fijado con el botón de tema */
 @media (prefers-color-scheme: dark) {
-  .voxa-dock {
+  :root:not([data-theme="light"]) .voxa-dock {
     --dock-bg: var(--surface-2);
     --dock-fg: var(--ink-2);
     --dock-hover: var(--hover);
   }
+}
+
+:root[data-theme="dark"] .voxa-dock {
+  --dock-bg: var(--surface-2);
+  --dock-fg: var(--ink-2);
+  --dock-hover: var(--hover);
 }
 
 .voxa-dock ul {
@@ -288,6 +295,16 @@ body {
     inset-block-start: 4rem;
     inset-inline-end: 1rem;
   }
+}
+
+/* Opción de tema elegida: punto naranja a la derecha */
+.voxa-menu [role="menuitemradio"][aria-checked="true"]::after {
+  content: "";
+  margin-inline-start: auto;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 9999px;
+  background: var(--accent);
 }
 
 .voxa-account-trigger[aria-expanded="true"] {
