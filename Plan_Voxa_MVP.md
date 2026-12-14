@@ -550,7 +550,7 @@ la autenticación, sin agregar funciones nuevas.
     Hoy el registro solo pide correo, así que hay que pedir el nombre al crear la cuenta
     (atributo estándar `name` de Cognito, que llega dentro del idToken) y guardarlo en la sesión.
     Si una cuenta no tiene nombre (las creadas antes), usar "Hola, soy Voxa." como ahora.
--   [ ] Web: menú de navegación más original, menos clásico. Hoy es la barra lateral típica
+-   [x] Web: menú de navegación más original, menos clásico. Hoy es la barra lateral típica
     de panel (logo arriba, lista de enlaces con ícono, cuenta abajo). Proponer una navegación
     con la identidad de Rufo (por ejemplo, un riel compacto o una barra flotante) que funcione
     con teclado, en celular y en modo oscuro, sin perder claridad sobre en qué página estás.
