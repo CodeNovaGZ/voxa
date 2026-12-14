@@ -612,7 +612,8 @@ convincente.
 -   [x] App de voz también en el navegador (Expo web en Amplify): el jurado prueba todo sin instalar nada.
     https://main.d1f2tzhn9r829v.amplifyapp.com — sesión y tema en localStorage, confirmación del
     navegador al cerrar sesión, aviso si el navegador no reconoce voz.
--   [ ] Revisar logs en CloudWatch.
+-   [x] Revisar logs en CloudWatch: 0 errores salvo uno de Bedrock con dos bloques JSON (ahora se toma el
+    último). /chat: mediana 0,8 s, p95 1,9 s.
 -   [ ] Documentar arquitectura.
 -   [x] Preparar README (enfocado en el Reto 3).
 -   [ ] Ensayar presentación.

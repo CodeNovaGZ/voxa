@@ -194,6 +194,11 @@ export async function interpretMessage(
   try {
     claudeJson = JSON.parse(cleanText);
   } catch {
+    // A veces el modelo escribe de más ("Espera, déjame corregir…") con varios bloques JSON:
+    // se usa el último, que es su decisión final
+    claudeJson = lastJsonObject(rawText);
+  }
+  if (claudeJson === undefined) {
     console.error("[BEDROCK] JSON parse failed. Clean text:", cleanText);
     return {
       intent: "UNKNOWN",
@@ -219,4 +224,31 @@ export async function interpretMessage(
   }
 
   return result.data;
+}
+
+/** Último objeto JSON válido dentro de un texto (respetando llaves dentro de strings), o undefined. */
+export function lastJsonObject(text: string): unknown {
+  let found: unknown = undefined;
+  for (let start = text.indexOf("{"); start !== -1; start = text.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inString = false;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (ch === "\\") i++;
+        else if (ch === '"') inString = false;
+      } else if (ch === '"') inString = true;
+      else if (ch === "{") depth++;
+      else if (ch === "}" && --depth === 0) {
+        try {
+          found = JSON.parse(text.slice(start, i + 1));
+          start = i; // seguir buscando después de este objeto
+        } catch {
+          // no era JSON válido: probar desde la siguiente llave
+        }
+        break;
+      }
+    }
+  }
+  return found;
 }
