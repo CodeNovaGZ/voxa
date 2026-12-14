@@ -17,6 +17,17 @@ apps de finanzas están hechas de formularios, menús, categorías y gráficas, 
 
 Sin registro no hay control, y sin control llegan las deudas.
 
+## Pruébalo
+
+Cuenta de demostración con un mes de gastos y presupuestos ya cargados (sirve en la app y en el panel web):
+
+| Correo | Contraseña |
+|---|---|
+| `demo@voxa.app` | `VoxaXpWTEf6e7W7` |
+
+Es una cuenta compartida, solo con datos de prueba. Si alguien la desordena, `backend/scripts/seed-demo.mjs`
+la restaura (ver más abajo).
+
 ## La solución: hablar en lugar de llenar formularios
 
 | En una app de finanzas típica | Con Voxa |
@@ -124,3 +135,9 @@ npm run dev:mobile
 ```
 
 Los archivos `.env` no se suben al repositorio.
+
+Restaurar la cuenta de demostración (borra sus datos y vuelve a cargar los de muestra, con la misma contraseña):
+
+```bash
+VOXA_DEMO_PASSWORD='VoxaXpWTEf6e7W7' node backend/scripts/seed-demo.mjs
+```
