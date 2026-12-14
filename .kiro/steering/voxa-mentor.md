@@ -96,8 +96,8 @@ móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar ses
 - [ ] Botón de tema (claro / oscuro / sistema) en app y web: web con `[data-theme]` en tokens.css + localStorage sin parpadeo; móvil con `Appearance.setColorScheme()` + SecureStore
 - [x] Lambdas nodejs20.x → nodejs24.x (desplegado, las 5 responden)
 - [x] Web: modal de Voxa en vez de confirm()/alert() (`ConfirmDialog` en ui.tsx)
-- [ ] Web: dividir bundle (>500 kB, Recharts); avisos de lint
-- [ ] Repo: decidir sobre `.expo/` y `tsconfig.json` de la raíz
+- [x] Web: dividir bundle (páginas con React.lazy: inicial 295 kB, Recharts solo en el dashboard) (>500 kB, Recharts); avisos de lint
+- [x] Repo: `.expo/` y `tsconfig.json` de la raíz borrados (restos de correr expo en la raíz); `.expo/` en .gitignore
 - [x] Voz: borrar gasto guardado ("cancela ese gasto") y borrar presupuesto → DELETE_EXPENSE / DELETE_BUDGET
 - [ ] Errores encontrados al probar en Android y navegador (anotar cómo reproducirlos)
 Reglas: un fix a la vez con su prueba; nada de funciones nuevas; repetir la demo al terminar.

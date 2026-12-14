@@ -9,14 +9,9 @@ import {
   YAxis,
 } from 'recharts'
 import type { Summary } from '../lib/api'
+import { toCumulative, type Point } from '../lib/chart'
 import { cop, copCompact, longDate } from '../lib/format'
 
-interface Point {
-  date: string
-  day: number
-  total: number // gasto de ese día
-  cumulative: number // acumulado del mes hasta ese día
-}
 
 /** Eje Y con números redondos: 0, 50 mil, 100 mil, 150 mil… (pasos de 1, 2 o 5 × 10ⁿ) */
 function niceTicks(max: number, count = 4): number[] {
@@ -28,13 +23,6 @@ function niceTicks(max: number, count = 4): number[] {
   return Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step)
 }
 
-export function toCumulative(daily: Summary['daily']): Point[] {
-  let running = 0
-  return daily.map((d) => {
-    running += d.total
-    return { date: d.date, day: Number(d.date.slice(8, 10)), total: d.total, cumulative: running }
-  })
-}
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: Point }> }) {
   if (!active || !payload?.length) return null

@@ -37,3 +37,6 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+
+# Carpeta local de Expo (aparece si se corre expo desde la raíz)
+.expo/
