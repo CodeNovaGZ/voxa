@@ -17,18 +17,49 @@ apps de finanzas están hechas de formularios, menús, categorías y gráficas, 
 
 Sin registro no hay control, y sin control llegan las deudas.
 
-## Pruébalo
+## Pruébalo en 2 minutos (sin instalar nada)
 
-**Panel web:** https://main.d6r9e80nzw7k4.amplifyapp.com
+Todo funciona desde el navegador, en el celular o en el computador.
 
-Cuenta de demostración con un mes de gastos y presupuestos ya cargados (sirve en la app y en el panel web):
+**Cuenta de prueba** (ya tiene un mes de gastos y presupuestos):
 
 | Correo | Contraseña |
 |---|---|
 | `demo@voxa.app` | `VoxaXpWTEf6e7W7` |
 
-Es una cuenta compartida, solo con datos de prueba. Si alguien la desordena, `backend/scripts/seed-demo.mjs`
-la restaura (ver más abajo).
+### 1. Habla con Voxa
+
+1. Abre **https://main.d1f2tzhn9r829v.amplifyapp.com** en **Chrome, Edge o Safari**
+   (Firefox no reconoce la voz).
+2. Inicia sesión con la cuenta de prueba.
+3. Toca el **botón naranja del micrófono** y, si el navegador lo pide, **permite usar el micrófono**.
+4. Habla con naturalidad y espera la respuesta: Voxa la dice en voz alta (sube el volumen).
+
+Frases para probar, en orden:
+
+| Di… | Qué hace Voxa |
+|---|---|
+| "Gasté 20 mil en taxi y 15 mil en almuerzo" | Te lee los dos gastos y pregunta si los guarda |
+| "Sí" | Los guarda |
+| "No, el taxi fueron 18 mil" | Corrige el monto |
+| "¿Cuánto llevo en comida?" | Te dice cuánto has gastado este mes |
+| "Quiero un presupuesto para salud" → "De 100 mil" | Te pregunta lo que falta y lo crea |
+| "Borra los últimos dos gastos" | Los borra y te dice cuáles |
+
+### 2. Mira el panel web
+
+1. Abre **https://main.d6r9e80nzw7k4.amplifyapp.com** (mejor en computador).
+2. Inicia sesión con la misma cuenta.
+3. Verás lo que registraste por voz junto al resto del mes: dashboard, movimientos, presupuestos e
+   **Insights** (hallazgos explicados en palabras simples por la IA).
+
+### ¿Prefieres la app de Android?
+
+Descarga e instala el APK: https://expo.dev/artifacts/eas/BrFM1Cmv5_UVvhfd9WqtykHLy-nHaO1f_fXhtrKneno.apk
+(Android pedirá permitir instalar apps de fuentes desconocidas). Se usa igual que la versión web.
+
+> Es una cuenta compartida, solo con datos de prueba. Si la encuentras desordenada, se restaura con
+> `backend/scripts/seed-demo.mjs` (ver *Desarrollo*).
 
 ## La solución: hablar en lugar de llenar formularios
 
@@ -60,7 +91,7 @@ la restaura (ver más abajo).
 
 ## Qué incluye
 
-**App móvil (Android):** registrar, corregir, consultar y borrar gastos por voz (uno o varios); crear,
+**App de voz (Android y navegador):** registrar, corregir, consultar y borrar gastos por voz (uno o varios); crear,
 consultar y borrar presupuestos por voz; saludo con tu nombre; registro e inicio de sesión.
 
 **Panel web:** dashboard del mes con gráfica de gasto, movimientos, presupuestos, categorías e *insights*
@@ -89,7 +120,7 @@ Panel web ────────┘   (Cognito valida       └── Amazon D
 | Cómputo | AWS Lambda (Node.js 24 + TypeScript) |
 | IA | Amazon Bedrock (Claude Haiku 4.5) |
 | Base de datos | Amazon DynamoDB |
-| Hosting del panel | AWS Amplify Hosting |
+| Hosting web (panel y app en el navegador) | AWS Amplify Hosting |
 | Infraestructura | AWS SAM, región `us-east-2` (Ohio) |
 
 ## Demo (3 minutos)
@@ -136,7 +167,7 @@ npm run deploy:backend -- --stack-name voxa-dev --region us-east-2 --capabilitie
 npm run dev:web
 npm run dev:mobile
 
-# Publicar el panel web en Amplify (compila con las salidas del despliegue y sube el .zip)
+# Publicar el panel y la app de voz (versión navegador) en Amplify
 npm run deploy:web
 ```
 

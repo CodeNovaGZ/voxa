@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, { Easing, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -35,10 +35,13 @@ interface Message {
 }
 
 // Entrada de cada mensaje nuevo: sube 8 px y aparece (ease-out, 220 ms)
-const ENTER = FadeInDown.duration(220).easing(Easing.bezier(0.23, 1, 0.32, 1)).withInitialValues({
+// En la web la animación de entrada de Reanimated deja la burbuja con position: absolute y se
+// encima con la siguiente; allá las burbujas aparecen sin animar.
+const ENTER_NATIVE = FadeInDown.duration(220).easing(Easing.bezier(0.23, 1, 0.32, 1)).withInitialValues({
   opacity: 0,
   transform: [{ translateY: 8 }],
 });
+const ENTER = Platform.OS === 'web' ? undefined : ENTER_NATIVE;
 
 // Frases de ejemplo para la bienvenida
 const EXAMPLES = ['Gasté 18.000 en el almuerzo', '¿Cuánto llevo este mes en transporte?', 'Crea un presupuesto de 200.000 para salud'];
@@ -65,18 +68,21 @@ export default function ChatScreen() {
   const theme = useThemeChoice();
 
   // Cerrar sesión borra la sesión guardada; el layout raíz vuelve solo al inicio de sesión
-  const confirmSignOut = () =>
+  const signOut = () => {
+    stopSpeaking();
+    auth.signOut();
+  };
+  const confirmSignOut = () => {
+    // En el navegador Alert con botones no existe: se usa la confirmación del navegador
+    if (Platform.OS === 'web') {
+      if (window.confirm('¿Cerrar sesión? Tus gastos quedan guardados en tu cuenta.')) signOut();
+      return;
+    }
     Alert.alert('¿Cerrar sesión?', 'Tus gastos quedan guardados en tu cuenta.', [
       { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Cerrar sesión',
-        style: 'destructive',
-        onPress: () => {
-          stopSpeaking();
-          auth.signOut();
-        },
-      },
+      { text: 'Cerrar sesión', style: 'destructive', onPress: signOut },
     ]);
+  };
   const isSpeaking = useIsSpeaking();
   // Cara de Rufo según lo último que pasó (guardó, falló…); la voz tiene prioridad (ver `mood`)
   const [lastMood, setLastMood] = useState<RufoMood>('neutral');

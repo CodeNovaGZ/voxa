@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
 import { createAuthClient, type Session, type SessionStorage } from '@voxa/auth';
 
 // ─── Dónde se guarda la sesión ────────────────────────────────────────────────
@@ -57,14 +58,27 @@ function memoryStorage(): SessionStorage {
   };
 }
 
-if (!hasSecureStore) {
+// En el navegador (versión web de la app) la sesión vive en localStorage, como en el panel web,
+// para que recargar la página no cierre la sesión. Clave distinta a la del panel: son apps separadas.
+function browserStorage(): SessionStorage {
+  const key = 'voxa.app.session';
+  return {
+    get: async () => localStorage.getItem(key),
+    set: async (v) => localStorage.setItem(key, v),
+    remove: async () => localStorage.removeItem(key),
+  };
+}
+
+const isWeb = Platform.OS === 'web';
+
+if (!hasSecureStore && !isWeb) {
   console.log('[AUTH] Este build no trae expo-secure-store: la sesión se guarda solo en memoria.');
 }
 
 export const auth = createAuthClient({
   region: process.env.EXPO_PUBLIC_COGNITO_REGION ?? 'us-east-2',
   clientId: process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID ?? '',
-  storage: hasSecureStore ? secureStorage() : memoryStorage(),
+  storage: isWeb ? browserStorage() : hasSecureStore ? secureStorage() : memoryStorage(),
 });
 
 /** Sesión actual; la pantalla se vuelve a dibujar al iniciar o cerrar sesión. */

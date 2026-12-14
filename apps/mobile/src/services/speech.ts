@@ -4,7 +4,8 @@ import * as Speech from 'expo-speech';
 // Prepara el texto para que suene natural en voz alta:
 // "$ 32.000" -> "32.000 pesos" (si no, Android puede leer "dólares").
 function toSpokenText(text: string): string {
-  return text.replace(/\$\s?(\d[\d.]*)/g, '$1 pesos');
+  // Solo los grupos de miles ("15.000"), sin tragarse el punto final de la frase
+  return text.replace(/\$\s?(\d{1,3}(?:\.\d{3})*)/g, '$1 pesos');
 }
 
 // ¿Voxa está hablando? Lo usa la pantalla para mostrar la onda de "hablando".

@@ -377,6 +377,25 @@ Resources:
       BranchName: main
       Stage: PRODUCTION
 
+  # La app móvil compilada para el navegador (Expo web): se prueba la voz sin instalar nada.
+  VoxaMobileWebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub "voxa-app-${Stage}"
+      Description: App de voz de Voxa en el navegador
+      Platform: WEB
+      CustomRules:
+        - Source: "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|otf|map|json|webp|webmanifest)$)([^.]+$)/>"
+          Target: /index.html
+          Status: "200"
+
+  VoxaMobileWebBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt VoxaMobileWebApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+
 Outputs:
   ApiUrl:
     Description: URL base de la API de Voxa
@@ -403,6 +422,14 @@ Outputs:
   WebUrl:
     Description: Enlace público del panel web
     Value: !Sub "https://main.${VoxaWebApp.DefaultDomain}"
+
+  MobileWebAppId:
+    Description: ID de la app de Amplify de la versión web de la app móvil
+    Value: !GetAtt VoxaMobileWebApp.AppId
+
+  MobileWebUrl:
+    Description: Enlace público de la app de voz en el navegador
+    Value: !Sub "https://main.${VoxaMobileWebApp.DefaultDomain}"
 
   TableName:
     Description: Nombre de la tabla DynamoDB

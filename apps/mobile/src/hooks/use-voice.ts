@@ -13,6 +13,7 @@ const SILENT_ERRORS = new Set(['no-speech', 'speech-timeout', 'aborted']);
 
 const ERROR_MESSAGES: Record<string, string> = {
   'not-allowed': 'Necesito permiso para usar el micrófono.',
+  unavailable: 'Este navegador no reconoce la voz. Abre Voxa en Chrome, Edge o Safari.',
   blocked: 'El micrófono está bloqueado para Voxa. Toca otra vez para abrir Ajustes y permitirlo.',
   'service-not-allowed': 'El reconocimiento de voz no está disponible en este teléfono.',
   'language-not-supported': 'Tu teléfono no reconoce español. Instala el paquete de voz en español de Google.',
@@ -76,6 +77,11 @@ export function useVoice(onFinal: (text: string) => void) {
       blocked.current = false;
       setError(null);
       Linking.openSettings();
+      return;
+    }
+    // En la web, Firefox y otros navegadores no traen reconocimiento de voz: decirlo claro
+    if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+      setError(ERROR_MESSAGES.unavailable);
       return;
     }
     const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();

@@ -1,6 +1,7 @@
 // Tema de Voxa para el móvil. Los valores vienen de @voxa/tokens (los mismos que usa la web).
 import { useColorScheme, type TextStyle } from 'react-native';
 import tokens from '@voxa/tokens';
+import { useThemeChoice } from '@/services/theme';
 
 export type Palette = typeof tokens.color.light;
 
@@ -11,7 +12,11 @@ export const font = tokens.font;
 
 /** Colores del modo actual (claro u oscuro, según el teléfono). */
 export function useTheme() {
-  const dark = useColorScheme() === 'dark';
+  // La elección del botón de tema manda; "system" sigue al teléfono o al navegador.
+  // (En la web Appearance.setColorScheme no existe, por eso se lee la elección aquí.)
+  const choice = useThemeChoice();
+  const system = useColorScheme();
+  const dark = (choice === 'system' ? system : choice) === 'dark';
   return { c: (dark ? tokens.color.dark : tokens.color.light) as Palette, dark };
 }
 

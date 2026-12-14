@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Versión web de la app (npm run deploy:web)
+dist-web/

@@ -609,6 +609,9 @@ convincente.
 -   [x] Preparar datos de demostración: `backend/scripts/seed-demo.mjs` (cuenta demo@voxa.app).
 -   [x] Desplegar aplicación web: Amplify Hosting (en la plantilla de SAM), `npm run deploy:web`.
     https://main.d6r9e80nzw7k4.amplifyapp.com
+-   [x] App de voz también en el navegador (Expo web en Amplify): el jurado prueba todo sin instalar nada.
+    https://main.d1f2tzhn9r829v.amplifyapp.com — sesión y tema en localStorage, confirmación del
+    navegador al cerrar sesión, aviso si el navegador no reconoce voz.
 -   [ ] Revisar logs en CloudWatch.
 -   [ ] Documentar arquitectura.
 -   [x] Preparar README (enfocado en el Reto 3).

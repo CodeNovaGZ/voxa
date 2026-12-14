@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Appearance } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 
 // Tema de la app: "system" sigue al teléfono; "light"/"dark" lo fijan.
@@ -11,14 +11,24 @@ const KEY = 'voxa.theme';
 // La elección se recuerda con SecureStore si el build lo trae; si no, dura mientras la app esté abierta
 const hasSecureStore = requireOptionalNativeModule('ExpoSecureStore') != null;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const store = hasSecureStore ? (require('expo-secure-store') as typeof import('expo-secure-store')) : null;
+const native = hasSecureStore ? (require('expo-secure-store') as typeof import('expo-secure-store')) : null;
+// En el navegador, localStorage (misma forma de uso que SecureStore)
+const store =
+  Platform.OS === 'web'
+    ? {
+        getItemAsync: async (k: string) => localStorage.getItem(k),
+        setItemAsync: async (k: string, v: string) => localStorage.setItem(k, v),
+        deleteItemAsync: async (k: string) => localStorage.removeItem(k),
+      }
+    : native;
 
 let current: ThemeChoice = 'system';
 const listeners = new Set<() => void>();
 
 function apply(choice: ThemeChoice) {
   current = choice;
-  Appearance.setColorScheme(choice === 'system' ? 'unspecified' : choice);
+  // En el teléfono también cambia la ventana nativa (teclado, diálogos); en la web no existe
+  if (Platform.OS !== 'web') Appearance.setColorScheme(choice === 'system' ? 'unspecified' : choice);
   listeners.forEach((l) => l());
 }
 
