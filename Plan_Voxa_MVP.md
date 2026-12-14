@@ -573,6 +573,10 @@ la autenticación, sin agregar funciones nuevas.
     guardado, y "borra el presupuesto de alimentación" no hacía nada. Se agregaron las intenciones
     `DELETE_EXPENSE` y `DELETE_BUDGET` (el backend borra y LUEGO lo dice), el pendiente de "¿cuál
     presupuesto borro?" y un filtro: si no había nada pendiente, Voxa no puede afirmar que canceló o guardó algo.
+-   [x] Voz: varios a la vez. Crear varios presupuestos en una frase (guarda los completos y pregunta por
+    el que falta), borrar varios presupuestos ("el de servicios y el de alimentación") y varios gastos
+    ("los últimos 3", "el café y el taxi"; máximo 10 por frase). Los gastos ya aceptaban varios.
+-   [x] "Voxa" llegó como "botza": la corrección ahora cubre B/V + o + sonido de x (x, ks, cs, z, tz, ts) + a.
 
 -   [ ] Anotar aquí cada error que salga al probar en el Android físico y el navegador:
     cómo reproducirlo, qué se esperaba y qué pasó.

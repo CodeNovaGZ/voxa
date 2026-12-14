@@ -32,20 +32,7 @@ export async function createBudgetFromChat(userId: string, interpreted: BedrockR
     };
   }
 
-  const now = new Date().toISOString();
-  const existing = await getBudget(userId, category.id);
-  await putBudget(userId, {
-    id: category.id,
-    userId,
-    categoryId: category.id,
-    limit: amount,
-    currency: "COP",
-    period: "MONTHLY",
-    createdAt: existing?.createdAt ?? now,
-    updatedAt: now,
-  });
-
-  const status = (await listBudgetStatus(userId, currentMonth())).find((b) => b.categoryId === category.id)!;
+  const { existing, status } = await saveBudget(userId, category.id, amount);
   const action = existing ? `Actualicé tu presupuesto mensual de ${category.name.toLowerCase()} a` : `Listo, creé un presupuesto mensual de`;
   const prefix = existing ? `${action} ${cop(status.limit)}.` : `${action} ${cop(status.limit)} para ${category.name.toLowerCase()}.`;
   const progress =
@@ -54,6 +41,65 @@ export async function createBudgetFromChat(userId: string, interpreted: BedrockR
       : " Este mes aún no tienes gastos en esa categoría.";
 
   return { saved: true, message: prefix + progress, data: status };
+}
+
+/** Crea o actualiza el presupuesto de una categoría; devuelve si ya existía y su estado del mes. */
+async function saveBudget(userId: string, categoryId: string, amount: number) {
+  const now = new Date().toISOString();
+  const existing = await getBudget(userId, categoryId);
+  await putBudget(userId, {
+    id: categoryId,
+    userId,
+    categoryId,
+    limit: amount,
+    currency: "COP",
+    period: "MONTHLY",
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  });
+  const status = (await listBudgetStatus(userId, currentMonth())).find((b) => b.categoryId === categoryId)!;
+  return { existing, status };
+}
+
+/**
+ * Varios presupuestos en una frase ("100 mil para transporte y 300 mil para comida").
+ * Guarda los completos; si a alguno le falta la categoría o el monto, pregunta por ese
+ * (con pendingBudget, igual que con uno solo).
+ */
+export async function createBudgetsFromChat(userId: string, interpreted: BedrockResponse, pending?: PendingBudget | null) {
+  const items = interpreted.budgets ?? [];
+  if (items.length < 2) {
+    const one = items[0];
+    return createBudgetFromChat(userId, one ? { ...interpreted, category: one.category, amount: one.amount } : interpreted, pending);
+  }
+
+  const categories = await listCategories(userId);
+  const name = (id: string) => (categories.find((c) => c.id === id)?.name ?? id).toLowerCase();
+  const saved: string[] = [];
+  let incomplete: { category: string | null; amount: number | null } | null = null;
+
+  for (const item of items) {
+    const category = categories.find((c) => c.id === item.category);
+    const amount = item.amount && item.amount > 0 ? item.amount : null;
+    if (!category || !amount) {
+      incomplete ??= { category: category?.id ?? null, amount };
+      continue;
+    }
+    const { status } = await saveBudget(userId, category.id, amount);
+    saved.push(`${cop(status.limit)} para ${name(category.id)}`);
+  }
+
+  const savedText = saved.length ? `Listo, guardé ${saved.length === 1 ? "el presupuesto" : `${saved.length} presupuestos`}: ${saved.join(", ")}.` : "";
+  if (!incomplete) return { saved: true, message: savedText, data: null };
+
+  const question = !incomplete.category
+    ? `¿Para qué categoría es el presupuesto${incomplete.amount ? ` de ${cop(incomplete.amount)}` : ""}?`
+    : `¿De cuánto quieres el presupuesto de ${name(incomplete.category)}?`;
+  return {
+    saved: false,
+    message: [savedText, question].filter(Boolean).join(" "),
+    data: { pendingBudget: { action: "create", ...incomplete } },
+  };
 }
 
 /** Responde con el estado real de los presupuestos (de una categoría o de todos). */
@@ -99,36 +145,39 @@ export async function getBudgetFromChat(userId: string, interpreted: BedrockResp
   return { message, data: { items: budgets } };
 }
 
-/** Borra el presupuesto de una categoría y redacta el mensaje DESPUÉS de borrarlo. */
+/** Borra el presupuesto de una o varias categorías y redacta el mensaje DESPUÉS de borrarlos. */
 export async function deleteBudgetFromChat(userId: string, interpreted: BedrockResponse) {
   const [budgets, categories] = await Promise.all([listBudgetStatus(userId, currentMonth()), listCategories(userId)]);
   const name = (id: string) => (categories.find((c) => c.id === id)?.name ?? id).toLowerCase();
 
   if (budgets.length === 0) return { deleted: false, message: "No tienes presupuestos para borrar.", data: null };
 
-  // Sin categoría: si solo hay uno, es ese; si hay varios, preguntamos
-  const target = interpreted.category
-    ? budgets.find((b) => b.categoryId === interpreted.category)
-    : budgets.length === 1
-      ? budgets[0]
-      : undefined;
+  const list = budgets.map((b) => name(b.categoryId)).join(", ");
+  const asked = [...new Set([...(interpreted.categories ?? []), ...(interpreted.category ? [interpreted.category] : [])])];
 
-  if (!target) {
-    const list = budgets.map((b) => name(b.categoryId)).join(", ");
+  // Sin categoría: si solo hay uno, es ese; si hay varios, preguntamos (y la app recuerda la pregunta)
+  if (asked.length === 0 && budgets.length > 1) {
     return {
       deleted: false,
-      message: interpreted.category
-        ? `No tienes presupuesto para ${name(interpreted.category)}. Tus presupuestos son: ${list}.`
-        : `¿Cuál presupuesto borro? Tienes: ${list}.`,
-      // La app lo reenvía con la respuesta ("el de transporte") para saber qué se estaba borrando
+      message: `¿Cuál presupuesto borro? Tienes: ${list}.`,
       data: { pendingBudget: { action: "delete", amount: null, category: null } },
     };
   }
 
-  await deleteBudget(userId, target.categoryId);
-  return {
-    deleted: true,
-    message: `Listo, borré el presupuesto de ${name(target.categoryId)} (${cop(target.limit)} al mes). Tus gastos siguen guardados.`,
-    data: { items: [target] },
-  };
+  const targets = asked.length === 0 ? budgets : budgets.filter((b) => asked.includes(b.categoryId));
+  const missing = asked.filter((id) => !budgets.some((b) => b.categoryId === id));
+  if (targets.length === 0) {
+    return { deleted: false, message: `No tienes presupuesto para ${missing.map(name).join(" ni ")}. Tus presupuestos son: ${list}.`, data: null };
+  }
+
+  for (const b of targets) await deleteBudget(userId, b.categoryId);
+
+  const names = targets.map((b) => `${name(b.categoryId)} (${cop(b.limit)})`);
+  const message =
+    (targets.length === 1
+      ? `Listo, borré el presupuesto de ${names[0]}.`
+      : `Listo, borré ${targets.length} presupuestos: ${names.join(", ")}.`) +
+    (missing.length ? ` No tenías presupuesto para ${missing.map(name).join(" ni ")}.` : "") +
+    " Tus gastos siguen guardados.";
+  return { deleted: true, message, data: { items: targets } };
 }

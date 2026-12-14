@@ -99,6 +99,7 @@ móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar ses
 - [x] Web: dividir bundle (páginas con React.lazy: inicial 295 kB, Recharts solo en el dashboard) y avisos de lint (0)
 - [x] Repo: `.expo/` y `tsconfig.json` de la raíz borrados (restos de correr expo en la raíz); `.expo/` en .gitignore
 - [x] Voz: borrar gasto guardado ("cancela ese gasto") y borrar presupuesto → DELETE_EXPENSE / DELETE_BUDGET
+- [x] Voz: crear/borrar varios presupuestos y borrar varios gastos (últimos N o por nombre, máx. 10); "botza" → Voxa
 - [ ] Errores encontrados al probar en Android y navegador (anotar cómo reproducirlos)
 Reglas: un fix a la vez con su prueba; nada de funciones nuevas; repetir la demo al terminar.
 

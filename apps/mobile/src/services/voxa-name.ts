@@ -2,7 +2,8 @@
 // "Boxa", "Boza", "Voza"… Aquí se corrige antes de mostrar la frase y de enviarla.
 
 // Variantes que no son palabras reales: se corrigen siempre
-const ALWAYS = /\b(?:boxa|boksa|bocsa|boza|voza|vosa|voksa|vocsa|box a)\b/gi;
+// (B o V) + o + un sonido de "x" (x, ks, cs, z, tz, ts…) + a: Boxa, Botza, Voza, Bocsa…
+const ALWAYS = /\b(?:[bv]o(?:x|xs|ks|cs|kz|tz|ts|z)a|vosa|box a|bot sa)\b/gi;
 
 // "Bosa" es también una localidad de Bogotá ("un taxi a Bosa"): solo se corrige
 // cuando le hablas a Voxa, al inicio de la frase o después de un saludo.

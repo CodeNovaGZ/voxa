@@ -45,6 +45,16 @@ export const BedrockResponseSchema = z.object({
   date_to: z.string().nullable().optional(),
   // UPDATE_EXPENSE / DELETE_EXPENSE: palabras con las que el usuario identifica el gasto ("la gasolina"); null = el último
   target_description: z.string().nullable().optional(),
+  // DELETE_EXPENSE con varios: los últimos N ("borra los últimos 3") o varios por nombre ("el café y el taxi")
+  count: z.number().int().positive().nullable().optional(),
+  target_descriptions: z.array(z.string()).nullable().optional(),
+  // CREATE_BUDGET con varios presupuestos ("100 mil para transporte y 300 mil para comida")
+  budgets: z
+    .array(z.object({ category: z.string().nullable().optional(), amount: z.number().positive().nullable().optional() }))
+    .nullable()
+    .optional(),
+  // DELETE_BUDGET con varias categorías ("el de servicios y el de alimentación")
+  categories: z.array(z.string()).nullable().optional(),
   needs_confirmation: z.boolean().default(false),
   response_message: z.string(),
 });

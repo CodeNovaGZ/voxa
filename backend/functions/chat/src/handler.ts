@@ -11,8 +11,8 @@ import { createTransaction } from "../../../lib/src/db";
 import { userIdFrom } from "../../../lib/src/auth";
 import { HttpError } from "../../../lib/src/http";
 import { todayString } from "../../../lib/src/dates";
-import { deleteExpenseFromChat, queryExpenses, updateExpenseFromChat } from "./expenses";
-import { createBudgetFromChat, deleteBudgetFromChat, getBudgetFromChat } from "./budgets";
+import { cop, deleteExpenseFromChat, queryExpenses, updateExpenseFromChat } from "./expenses";
+import { createBudgetsFromChat, deleteBudgetFromChat, getBudgetFromChat } from "./budgets";
 
 // ─── Helper: respuesta HTTP estandarizada ─────────────────────────────────────
 
@@ -33,11 +33,8 @@ function response(statusCode: number, body: unknown): APIGatewayProxyResult {
 // ─── Helper: formato de pesos ─────────────────────────────────────────────────
 
 function formatCOP(value: number): string {
-  return new Intl.NumberFormat("es-CO", {
-    style: "currency",
-    currency: "COP",
-    minimumFractionDigits: 0,
-  }).format(value);
+  // "$43.000", igual que el resto de mensajes (Intl pone un espacio: "$ 43.000")
+  return cop(value);
 }
 
 // ─── Helpers: validar y guardar gastos ────────────────────────────────────────
@@ -231,7 +228,7 @@ export const handler = async (
       case "CREATE_BUDGET": {
         // El backend guarda y LUEGO redacta la respuesta: Voxa nunca dice
         // "creé el presupuesto" si no quedó guardado.
-        const result = await createBudgetFromChat(userId, interpreted, pendingBudget);
+        const result = await createBudgetsFromChat(userId, interpreted, pendingBudget);
         return response(200, {
           message: result.message,
           intent: interpreted.intent,

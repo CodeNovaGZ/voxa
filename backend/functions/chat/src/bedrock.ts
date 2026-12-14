@@ -20,18 +20,22 @@ INTENCIONES POSIBLES:
   null si no menciona periodo. category = la categoría si la menciona, si no null)
 - GET_BUDGET: el usuario quiere saber su presupuesto disponible
   (category = la categoría por la que pregunta, o null si pregunta en general)
-- CREATE_BUDGET: el usuario quiere crear o cambiar el presupuesto mensual de una categoría
-  (amount = el límite mensual, category = la categoría)
+- CREATE_BUDGET: el usuario quiere crear o cambiar el presupuesto mensual de una o varias categorías
+  (amount = el límite mensual, category = la categoría; si son VARIAS, budgets = lista de
+  { "category", "amount" }, por ejemplo "100 mil para transporte y 300 mil para comida")
 - UPDATE_EXPENSE: el usuario quiere corregir un gasto YA REGISTRADO ("corrige el último gasto: fueron 35.000",
   "el de la gasolina era de ayer"). amount / category / description / date = SOLO los valores nuevos que cambian
   (null los demás). target_description = la palabra con la que identifica el gasto ("gasolina"), o null si dice
   "el último". Si hay gastos pendientes de confirmar, una corrección es ADD_EXPENSE, no UPDATE_EXPENSE.
-- DELETE_EXPENSE: el usuario quiere borrar o anular un gasto YA REGISTRADO ("cancela ese gasto",
-  "borra el último gasto", "elimina el de la gasolina", "ese no era, quítalo"). target_description = la palabra
-  con la que lo identifica, o null si dice "ese" / "el último". Si hay gastos pendientes de confirmar,
+- DELETE_EXPENSE: el usuario quiere borrar o anular uno o varios gastos YA REGISTRADOS ("cancela ese gasto",
+  "borra el último gasto", "elimina el de la gasolina", "ese no era, quítalo", "borra los últimos 3 gastos",
+  "borra el café y el taxi"). target_description = la palabra con la que identifica UN gasto, o null si dice
+  "ese" / "el último". Para VARIOS: count = cuántos de los últimos ("los últimos 2" → 2), o
+  target_descriptions = lista de palabras (["café", "taxi"]). Si hay gastos pendientes de confirmar,
   cancelar es UNKNOWN (no se guardó nada), no DELETE_EXPENSE.
-- DELETE_BUDGET: el usuario quiere borrar el presupuesto de una categoría ("borra el presupuesto de comida",
-  "quita ese presupuesto"). category = la categoría, o null si no la dice.
+- DELETE_BUDGET: el usuario quiere borrar el presupuesto de una o varias categorías ("borra el presupuesto de
+  comida", "quita ese presupuesto", "elimina el de servicios y el de alimentación"). category = la categoría
+  si es una, o null si no la dice; categories = lista si son varias (["SERVICES", "FOOD"]).
 - UNKNOWN: no puedes determinar la intención
 
 CATEGORÍAS ESTÁNDAR (usar exactamente estos nombres en inglés):
@@ -115,6 +119,11 @@ FORMATO PARA CORREGIR UN GASTO GUARDADO (ejemplo: "corrige el de la gasolina, fu
 FORMATO PARA BORRAR (ejemplos: "cancela ese gasto" / "borra el presupuesto de comida"):
 { "intent": "DELETE_EXPENSE", "target_description": null, "needs_confirmation": false, "response_message": "Borro el último gasto." }
 { "intent": "DELETE_BUDGET", "category": "FOOD", "needs_confirmation": false, "response_message": "Borro el presupuesto de alimentación." }
+{ "intent": "DELETE_EXPENSE", "count": 3, "target_description": null, "needs_confirmation": false, "response_message": "Borro los últimos 3 gastos." }
+{ "intent": "DELETE_BUDGET", "categories": ["SERVICES", "FOOD"], "needs_confirmation": false, "response_message": "Borro los presupuestos de servicios y alimentación." }
+
+FORMATO PARA VARIOS PRESUPUESTOS (ejemplo: "100 mil para transporte y 300 mil para comida"):
+{ "intent": "CREATE_BUDGET", "budgets": [ { "category": "TRANSPORT", "amount": 100000 }, { "category": "FOOD", "amount": 300000 } ], "needs_confirmation": false, "response_message": "Creo los dos presupuestos." }
 
 FORMATO PARA PRESUPUESTOS (ejemplo):
 {

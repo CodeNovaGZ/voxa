@@ -91,6 +91,15 @@ export async function queryExpenses(userId: string, interpreted: BedrockResponse
 
 // ─── Corregir un gasto ya guardado ────────────────────────────────────────────
 
+/** Gastos de este mes y el anterior, del registrado más recientemente al más antiguo. */
+async function recentExpenses(userId: string): Promise<Transaction[]> {
+  const today = todayString();
+  const from = monthRange(previousMonth(today.slice(0, 7))).from;
+  return (await listTransactions(userId, { from, to: today }))
+    .filter((t) => t.type === "EXPENSE")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 /**
  * Gasto reciente al que se refiere el usuario: el que coincida con lo que dijo
  * ("la gasolina") o, si no dijo nada ("ese", "el último"), el último registrado.
@@ -102,12 +111,7 @@ async function findRecentExpense(
   nameOf: (id: string) => string,
   verb: string
 ): Promise<{ ok: true; target: Transaction } | { ok: false; message: string }> {
-  const today = todayString();
-  const from = monthRange(previousMonth(today.slice(0, 7))).from;
-  const recent = (await listTransactions(userId, { from, to: today }))
-    .filter((t) => t.type === "EXPENSE")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
+  const recent = await recentExpenses(userId);
   if (recent.length === 0) return { ok: false, message: `No encontré gastos recientes para ${verb}.` };
 
   const hint = targetDescription ? normalize(targetDescription) : "";
@@ -120,22 +124,51 @@ async function findRecentExpense(
     : { ok: false, message: `No encontré un gasto reciente de "${targetDescription}". ¿Cuál quieres ${verb}?` };
 }
 
-/** Borra un gasto ya guardado ("cancela ese gasto") y redacta el mensaje DESPUÉS de borrarlo. */
+// Tope de gastos borrados en una sola frase (un error de transcripción no puede borrar todo)
+const MAX_DELETE = 10;
+
+/**
+ * Borra uno o varios gastos ya guardados ("cancela ese gasto", "borra los últimos 3",
+ * "borra el café y el taxi") y redacta el mensaje DESPUÉS de borrarlos.
+ */
 export async function deleteExpenseFromChat(userId: string, interpreted: BedrockResponse) {
   const categories = await listCategories(userId);
   const nameOf = (id: string) => (categories.find((c) => c.id === id)?.name ?? id).toLowerCase();
+  const labelOf = (t: Transaction) => (t.description || nameOf(t.categoryId)).toLowerCase();
 
-  const found = await findRecentExpense(userId, interpreted.target_description, nameOf, "borrar");
-  if (!found.ok) return { deleted: false, message: found.message, data: null };
+  let targets: Transaction[] = [];
+  const names = (interpreted.target_descriptions ?? []).filter((d) => d.trim());
 
-  const target = found.target;
-  await deleteTransaction(userId, target.id);
-  const label = (target.description || nameOf(target.categoryId)).toLowerCase();
-  return {
-    deleted: true,
-    message: `Listo, borré el gasto de ${label} por ${cop(target.amount)}.`,
-    data: { transactions: [target] },
-  };
+  if (names.length > 1) {
+    // Varios por nombre: todos deben existir, o no se borra ninguno
+    for (const name of names) {
+      const found = await findRecentExpense(userId, name, nameOf, "borrar");
+      if (!found.ok) return { deleted: false, message: `${found.message} No borré nada.`, data: null };
+      if (!targets.some((t) => t.id === found.target.id)) targets.push(found.target);
+    }
+  } else if (interpreted.count && interpreted.count > 1) {
+    // Los últimos N
+    if (interpreted.count > MAX_DELETE) {
+      return { deleted: false, message: `Por seguridad borro como máximo ${MAX_DELETE} gastos a la vez. Puedes borrar más desde el panel web.`, data: null };
+    }
+    const recent = await recentExpenses(userId);
+    if (recent.length === 0) return { deleted: false, message: "No encontré gastos recientes para borrar.", data: null };
+    targets = recent.slice(0, interpreted.count);
+  } else {
+    const found = await findRecentExpense(userId, names[0] ?? interpreted.target_description, nameOf, "borrar");
+    if (!found.ok) return { deleted: false, message: found.message, data: null };
+    targets = [found.target];
+  }
+
+  for (const t of targets) await deleteTransaction(userId, t.id);
+
+  const total = targets.reduce((sum, t) => sum + t.amount, 0);
+  const message =
+    targets.length === 1
+      ? `Listo, borré el gasto de ${labelOf(targets[0])} por ${cop(targets[0].amount)}.`
+      : `Listo, borré ${targets.length} gastos por ${cop(total)}: ${targets.map((t) => `${labelOf(t)} (${cop(t.amount)})`).join(", ")}.` +
+        (interpreted.count && interpreted.count > targets.length ? ` Solo había ${targets.length} recientes.` : "");
+  return { deleted: true, message, data: { transactions: targets } };
 }
 
 export async function updateExpenseFromChat(userId: string, interpreted: BedrockResponse) {
