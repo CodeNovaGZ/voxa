@@ -5,6 +5,8 @@ import {
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 
+import { fixVoxaName } from '@/services/voxa-name';
+
 // Errores que no son fallas reales: el usuario no habló o canceló.
 const SILENT_ERRORS = new Set(['no-speech', 'speech-timeout', 'aborted']);
 
@@ -46,7 +48,8 @@ export function useVoice(onFinal: (text: string) => void) {
   });
 
   useSpeechRecognitionEvent('result', (event) => {
-    const text = event.results[0]?.transcript ?? '';
+    // "Voxa" siempre con V, tanto en vivo como en la frase final
+    const text = fixVoxaName(event.results[0]?.transcript ?? '');
     setTranscript(text);
     if (event.isFinal && text.trim()) {
       onFinal(text.trim());
@@ -73,6 +76,8 @@ export function useVoice(onFinal: (text: string) => void) {
       interimResults: true, // muestra el texto mientras hablas
       continuous: false, // se detiene solo cuando dejas de hablar
       volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
+      // Pista para el reconocedor: la palabra "Voxa" existe (Android 13+ y iOS)
+      contextualStrings: ['Voxa'],
     });
   };
 

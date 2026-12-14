@@ -13,6 +13,8 @@ export type Intent =
   | 'GET_BUDGET'
   | 'CREATE_BUDGET'
   | 'UPDATE_EXPENSE'
+  | 'DELETE_EXPENSE'
+  | 'DELETE_BUDGET'
   | 'UNKNOWN';
 
 // Gasto interpretado por la IA que espera confirmación
@@ -42,12 +44,20 @@ export interface ChatResponse {
   needs_confirmation: boolean;
 }
 
-/** Envía una frase a Voxa. Si hay gastos pendientes, van con ella para dar contexto. */
+// Presupuesto a medias: Voxa preguntó la categoría o el monto que faltaba
+export interface PendingBudget {
+  action?: 'create' | 'delete';
+  amount: number | null;
+  category: string | null;
+}
+
+/** Envía una frase a Voxa. Si hay gastos o un presupuesto pendientes, van con ella para dar contexto. */
 export function sendChatMessage(
   message: string,
   pending?: PendingExpense[] | null,
+  pendingBudget?: PendingBudget | null,
 ): Promise<ChatResponse> {
-  return postChat({ message, pending: pending?.length ? pending : null });
+  return postChat({ message, pending: pending?.length ? pending : null, pendingBudget: pendingBudget ?? null });
 }
 
 /** El usuario tocó "Confirmar": guarda los gastos pendientes tal como están. */

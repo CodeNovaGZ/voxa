@@ -43,13 +43,14 @@ function categoryOf(expense?: PendingExpense): { label: string; icon: IconName }
     : { label: key || 'Sin categoría', icon: 'unknown' };
 }
 
-type Status = 'pending' | 'saved' | 'updated' | 'cancelled';
+type Status = 'pending' | 'saved' | 'updated' | 'deleted' | 'cancelled';
 
 // Encabezado de la tarjeta según su estado: ícono + texto (nunca solo color)
 const STATUS: Record<Status, { icon: IconName; color: keyof Palette; one: string; many: (n: number) => string }> = {
   pending: { icon: 'wave', color: 'brand', one: '¿Lo guardo así?', many: (n) => `${n} gastos, ¿los guardo así?` },
   saved: { icon: 'check', color: 'goodText', one: 'Gasto guardado', many: (n) => `${n} gastos guardados` },
   updated: { icon: 'edit', color: 'brand', one: 'Gasto corregido', many: (n) => `${n} gastos corregidos` },
+  deleted: { icon: 'close', color: 'criticalText', one: 'Gasto borrado', many: (n) => `${n} gastos borrados` },
   cancelled: { icon: 'close', color: 'ink2', one: 'Cancelado', many: () => 'Cancelado' },
 };
 
@@ -86,7 +87,7 @@ export function ExpenseCard({ expenses, status, showActions, busy, onConfirm, on
       style={[
         styles.card,
         { backgroundColor: c.surface, borderColor: c.line },
-        status === 'cancelled' && styles.cancelled,
+        (status === 'cancelled' || status === 'deleted') && styles.cancelled,
       ]}
     >
       <View style={styles.statusRow}>

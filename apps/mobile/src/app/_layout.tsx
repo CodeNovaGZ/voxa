@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { auth, useSession } from '@/services/auth';
+import { loadTheme } from '@/services/theme';
 import { useTheme } from '@/theme';
 
 // El splash se queda hasta que carguen las fuentes (así no se ve un salto de letra).
@@ -26,9 +27,10 @@ export default function RootLayout() {
   // Si la fuente falla, seguimos con la del sistema
   const ready = (loaded || !!fontError) && sessionLoaded;
 
-  // Leer la sesión guardada antes de quitar el splash (así no se ve el login un instante)
+  // Leer la sesión y el tema guardados antes de quitar el splash
+  // (así no se ve el login ni el tema equivocado un instante)
   useEffect(() => {
-    auth.load().finally(() => setSessionLoaded(true));
+    Promise.all([auth.load(), loadTheme()]).finally(() => setSessionLoaded(true));
   }, []);
 
   useEffect(() => {

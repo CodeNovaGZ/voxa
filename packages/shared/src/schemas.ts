@@ -8,6 +8,8 @@ export const IntentSchema = z.enum([
   "GET_BUDGET",
   "CREATE_BUDGET",
   "UPDATE_EXPENSE",
+  "DELETE_EXPENSE",
+  "DELETE_BUDGET",
   "UNKNOWN",
 ]);
 
@@ -41,8 +43,18 @@ export const BedrockResponseSchema = z.object({
   // GET_EXPENSES: rango de fechas ya resuelto por el modelo ("esta semana" -> lunes..hoy)
   date_from: z.string().nullable().optional(),
   date_to: z.string().nullable().optional(),
-  // UPDATE_EXPENSE: palabras con las que el usuario identifica el gasto ("la gasolina"); null = el último
+  // UPDATE_EXPENSE / DELETE_EXPENSE: palabras con las que el usuario identifica el gasto ("la gasolina"); null = el último
   target_description: z.string().nullable().optional(),
+  // DELETE_EXPENSE con varios: los últimos N ("borra los últimos 3") o varios por nombre ("el café y el taxi")
+  count: z.number().int().positive().nullable().optional(),
+  target_descriptions: z.array(z.string()).nullable().optional(),
+  // CREATE_BUDGET con varios presupuestos ("100 mil para transporte y 300 mil para comida")
+  budgets: z
+    .array(z.object({ category: z.string().nullable().optional(), amount: z.number().positive().nullable().optional() }))
+    .nullable()
+    .optional(),
+  // DELETE_BUDGET con varias categorías ("el de servicios y el de alimentación")
+  categories: z.array(z.string()).nullable().optional(),
   needs_confirmation: z.boolean().default(false),
   response_message: z.string(),
 });
@@ -177,6 +189,16 @@ export const PendingExpenseSchema = ExpenseItemSchema;
 
 export type PendingExpense = z.infer<typeof PendingExpenseSchema>;
 
+// Presupuesto a medias: Voxa preguntó por la categoría o el monto que faltaba
+// (action "create") o cuál presupuesto borrar (action "delete")
+export const PendingBudgetSchema = z.object({
+  action: z.enum(["create", "delete"]).default("create"),
+  amount: z.number().positive().nullable().optional(),
+  category: z.string().nullable().optional(),
+});
+
+export type PendingBudget = z.infer<typeof PendingBudgetSchema>;
+
 export const ChatMessageSchema = z
   .object({
     message: z.string().default(""),
@@ -187,6 +209,8 @@ export const ChatMessageSchema = z
       .nullable()
       .optional()
       .transform((p) => (p ? (Array.isArray(p) ? p : [p]) : null)),
+    // Presupuesto pendiente de la pregunta anterior ("¿para qué categoría?")
+    pendingBudget: PendingBudgetSchema.nullable().optional(),
     // true = el usuario tocó "Confirmar": guardar `pending` sin pasar por Bedrock
     confirm: z.boolean().optional(),
   })

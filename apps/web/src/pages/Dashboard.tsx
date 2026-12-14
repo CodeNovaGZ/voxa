@@ -1,19 +1,25 @@
 import { Link } from 'react-router'
+import { firstName } from '@voxa/auth'
 import { api } from '../lib/api'
+import { useSession } from '../lib/auth'
 import { cop, longDate, monthName } from '../lib/format'
 import { useApi, useMonth } from '../lib/hooks'
 import { BudgetMeter } from '../components/BudgetMeter'
 import { CategoryBars } from '../components/CategoryBars'
 import { InsightCard } from '../components/InsightCard'
-import { SpendingChart, toCumulative } from '../components/SpendingChart'
+import { SpendingChart } from '../components/SpendingChart'
+import { toCumulative } from '../lib/chart'
 import { StatStrip, StatTile } from '../components/StatTile'
 import { Icon } from '../components/Icon'
-import { DataTable, useTableToggle } from '../components/TableToggle'
+import { DataTable } from '../components/TableToggle'
+import { useTableToggle } from '../lib/useTableToggle'
 import { Card, cardLinkClass, Empty, ErrorBox, Loading, MonthPicker, PageHeader, Refreshing } from '../components/ui'
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export function Dashboard() {
+  const name = firstName(useSession())
+  const greeting = name ? `Hola, ${name}` : 'Dashboard'
   const [month, setMonth] = useMonth()
   const summary = useApi(() => api.summary(month), [month])
   const insights = useApi(() => api.insights(month), [month])
@@ -26,7 +32,7 @@ export function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Tu resumen financiero del mes">
+      <PageHeader title={greeting} subtitle="Tu resumen financiero del mes">
         <MonthPicker month={month} onChange={setMonth} />
       </PageHeader>
 

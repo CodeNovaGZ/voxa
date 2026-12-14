@@ -19,6 +19,7 @@ export interface SessionStorage {
 
 export interface Session {
   email: string;
+  name?: string; // nombre que dio al registrarse (las cuentas anteriores no lo tienen)
   idToken: string; // la "manilla": se envía en Authorization: Bearer <idToken>
   refreshToken: string; // sirve para pedir una manilla nueva sin la contraseña
   expiresAt: number; // ms desde 1970: cuándo vence idToken
@@ -105,6 +106,7 @@ export function createAuthClient(config: AuthConfig) {
     const claims = decodeJwt(result.IdToken);
     return {
       email: String(claims.email ?? ''),
+      name: typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : undefined,
       idToken: result.IdToken,
       refreshToken: result.RefreshToken ?? refreshToken ?? '',
       expiresAt: Number(claims.exp) * 1000,
@@ -157,11 +159,15 @@ export function createAuthClient(config: AuthConfig) {
     },
 
     /** Crea la cuenta. Cognito envía un código de 6 dígitos al correo. */
-    async signUp(email: string, password: string) {
+    async signUp(name: string, email: string, password: string) {
       await call('SignUp', {
         Username: email.trim().toLowerCase(),
         Password: password,
-        UserAttributes: [{ Name: 'email', Value: email.trim().toLowerCase() }],
+        UserAttributes: [
+          { Name: 'email', Value: email.trim().toLowerCase() },
+          // Atributo estándar de Cognito: viaja dentro del idToken (saludo "Hola, Maicol")
+          { Name: 'name', Value: name.trim() },
+        ],
       });
     },
 
@@ -214,6 +220,18 @@ export type AuthClient = ReturnType<typeof createAuthClient>;
 export function passwordProblem(password: string): string | null {
   if (password.length < 8) return 'Usa al menos 8 caracteres.';
   if (!/\d/.test(password)) return 'Incluye al menos un número.';
+  return null;
+}
+
+/** Primer nombre para saludar ("Maicol Díaz" → "Maicol"). */
+export function firstName(session: Session | null): string | null {
+  return session?.name?.split(/\s+/)[0] || null;
+}
+
+/** Nombre para el registro: lo que falta, o null si está bien. */
+export function nameProblem(name: string): string | null {
+  if (!name.trim()) return 'Escribe tu nombre.';
+  if (name.trim().length > 40) return 'Usa un nombre más corto.';
   return null;
 }
 

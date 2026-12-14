@@ -2,7 +2,7 @@ import {
   BedrockRuntimeClient,
   InvokeModelCommand,
 } from "@aws-sdk/client-bedrock-runtime";
-import { BedrockResponse, BedrockResponseSchema, PendingExpense } from "@voxa/shared";
+import { BedrockResponse, BedrockResponseSchema, PendingBudget, PendingExpense } from "@voxa/shared";
 
 const client = new BedrockRuntimeClient({ region: process.env.AWS_REGION || "us-east-2" });
 
@@ -20,12 +20,24 @@ INTENCIONES POSIBLES:
   null si no menciona periodo. category = la categoría si la menciona, si no null)
 - GET_BUDGET: el usuario quiere saber su presupuesto disponible
   (category = la categoría por la que pregunta, o null si pregunta en general)
-- CREATE_BUDGET: el usuario quiere crear o cambiar el presupuesto mensual de una categoría
-  (amount = el límite mensual, category = la categoría)
+- CREATE_BUDGET: el usuario quiere crear o cambiar el presupuesto mensual de una o varias categorías
+  (amount = el límite mensual, category = la categoría; si son VARIAS, budgets = lista de
+  { "category", "amount" }, por ejemplo "100 mil para transporte y 300 mil para comida")
 - UPDATE_EXPENSE: el usuario quiere corregir un gasto YA REGISTRADO ("corrige el último gasto: fueron 35.000",
   "el de la gasolina era de ayer"). amount / category / description / date = SOLO los valores nuevos que cambian
   (null los demás). target_description = la palabra con la que identifica el gasto ("gasolina"), o null si dice
   "el último". Si hay gastos pendientes de confirmar, una corrección es ADD_EXPENSE, no UPDATE_EXPENSE.
+- DELETE_EXPENSE: el usuario quiere borrar o anular uno o varios gastos YA REGISTRADOS ("cancela ese gasto",
+  "borra el último gasto", "elimina el de la gasolina", "ese no era, quítalo", "borra los últimos 3 gastos",
+  "borra el café y el taxi"). target_description = la palabra con la que identifica UN gasto, o null si dice
+  "ese" / "el último". Para VARIOS: count = cuántos de los últimos ("los últimos 2" → 2), o
+  target_descriptions = lista de palabras (["café", "taxi"]). Si hay gastos pendientes de confirmar,
+  cancelar es UNKNOWN (no se guardó nada), no DELETE_EXPENSE.
+- DELETE_BUDGET: el usuario quiere borrar el presupuesto de una o varias categorías ("borra el presupuesto de
+  comida", "quita ese presupuesto", "elimina el de servicios y el de alimentación"). category = la categoría
+  si es una, o null si no la dice; categories = lista si son varias (["SERVICES", "FOOD"]).
+  Si NO dice cuál ("borra ese presupuesto"), igual es DELETE_BUDGET con category null: el sistema
+  pregunta cuál. Nunca devuelvas UNKNOWN para preguntarlo tú.
 - UNKNOWN: no puedes determinar la intención
 
 CATEGORÍAS ESTÁNDAR (usar exactamente estos nombres en inglés):
@@ -45,6 +57,8 @@ REGLAS CRÍTICAS:
    - Para CREATE_BUDGET y GET_BUDGET usa los campos amount y category (no "expenses").
 7. Usa la FECHA DE HOY (abajo) para convertir "hoy", "ayer", "el lunes", etc. a formato YYYY-MM-DD.
    Nunca uses una fecha futura.
+8. En UNKNOWN no se hizo nada: NUNCA digas que guardaste, borraste, cancelaste o cambiaste algo.
+   Para borrar un gasto o un presupuesto ya guardados usa DELETE_EXPENSE o DELETE_BUDGET.
 
 GASTOS PENDIENTES:
 Si el mensaje incluye "Gastos pendientes de confirmar", el usuario está respondiendo a tu pregunta anterior:
@@ -55,6 +69,21 @@ Si el mensaje incluye "Gastos pendientes de confirmar", el usuario está respond
 - Si quita uno ("el almuerzo no", "quita el segundo"): devuelve los gastos restantes.
 - Si cancela todo ("no", "cancela", "olvídalo"): devuelve intent UNKNOWN y un response_message que diga que no se guardó nada.
 - Si habla de algo distinto, ignora los pendientes y responde a su nuevo mensaje.
+Si el mensaje NO incluye "Gastos pendientes de confirmar", NO hay gastos pendientes: todo gasto ya está
+guardado. Entonces "cancela ese gasto", "olvídalo", "anúlalo", "bórralo", "ese no era" sobre un gasto
+es DELETE_EXPENSE (target_description null = el último), nunca UNKNOWN.
+
+PRESUPUESTO PENDIENTE:
+Si el mensaje incluye "Presupuesto pendiente" con action "delete", le preguntaste CUÁL presupuesto borrar:
+- Si nombra una categoría ("el de transporte", "comida"): devuelve DELETE_BUDGET con esa category.
+- Si cancela ("ninguno", "déjalo"): devuelve UNKNOWN sin decir que borraste algo.
+Si el mensaje incluye "Presupuesto pendiente" con action "create", le preguntaste por la categoría o el monto
+que faltaba para crear un presupuesto, y el usuario está respondiendo:
+- Si responde con un monto ("300 mil", "de 500.000") o una categoría ("comida", "para transporte"):
+  devuelve CREATE_BUDGET con amount y category, completando con los datos del presupuesto pendiente
+  (NO es ADD_EXPENSE: no está registrando un gasto).
+- Si cancela ("no", "olvídalo", "déjalo así"): devuelve intent UNKNOWN y un response_message que diga que no se creó.
+- Si habla de algo distinto, ignora el pendiente y responde a su nuevo mensaje.
 
 FORMATO DE RESPUESTA (ejemplo con dos gastos):
 {
@@ -89,6 +118,16 @@ FORMATO PARA CORREGIR UN GASTO GUARDADO (ejemplo: "corrige el de la gasolina, fu
   "response_message": "Corrijo el gasto de gasolina a $35.000."
 }
 
+FORMATO PARA BORRAR (ejemplos: "cancela ese gasto" / "borra el presupuesto de comida"):
+{ "intent": "DELETE_EXPENSE", "target_description": null, "needs_confirmation": false, "response_message": "Borro el último gasto." }
+{ "intent": "DELETE_BUDGET", "category": "FOOD", "needs_confirmation": false, "response_message": "Borro el presupuesto de alimentación." }
+{ "intent": "DELETE_EXPENSE", "count": 3, "target_description": null, "needs_confirmation": false, "response_message": "Borro los últimos 3 gastos." }
+{ "intent": "DELETE_BUDGET", "category": null, "needs_confirmation": false, "response_message": "¿Cuál presupuesto borro?" }
+{ "intent": "DELETE_BUDGET", "categories": ["SERVICES", "FOOD"], "needs_confirmation": false, "response_message": "Borro los presupuestos de servicios y alimentación." }
+
+FORMATO PARA VARIOS PRESUPUESTOS (ejemplo: "100 mil para transporte y 300 mil para comida"):
+{ "intent": "CREATE_BUDGET", "budgets": [ { "category": "TRANSPORT", "amount": 100000 }, { "category": "FOOD", "amount": 300000 } ], "needs_confirmation": false, "response_message": "Creo los dos presupuestos." }
+
 FORMATO PARA PRESUPUESTOS (ejemplo):
 {
   "intent": "CREATE_BUDGET",
@@ -109,12 +148,14 @@ function buildSystemPrompt(today: string): string {
 
 export async function interpretMessage(
   userMessage: string,
-  context: { today: string; pending?: PendingExpense[] | null }
+  context: { today: string; pending?: PendingExpense[] | null; pendingBudget?: PendingBudget | null }
 ): Promise<BedrockResponse> {
-  // Si hay gastos pendientes, se los mostramos al modelo junto al mensaje
+  // Si hay gastos o un presupuesto pendientes, se los mostramos al modelo junto al mensaje
   const content = context.pending?.length
     ? `Gastos pendientes de confirmar: ${JSON.stringify(context.pending)}\n\nMensaje del usuario: ${userMessage}`
-    : userMessage;
+    : context.pendingBudget
+      ? `Presupuesto pendiente (faltan datos): ${JSON.stringify(context.pendingBudget)}\n\nMensaje del usuario: ${userMessage}`
+      : userMessage;
 
   const messages = [{ role: "user" as const, content }];
 

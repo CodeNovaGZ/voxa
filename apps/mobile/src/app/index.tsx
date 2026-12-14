@@ -14,13 +14,16 @@ import {
   confirmExpenses,
   sendChatMessage,
   type ChatResponse,
+  type PendingBudget,
   type PendingExpense,
   type Transaction,
 } from '@/services/api';
 import { say, stopSpeaking, useIsSpeaking } from '@/services/speech';
 import { auth, useSession } from '@/services/auth';
+import { NEXT_THEME, setTheme, useThemeChoice, type ThemeChoice } from '@/services/theme';
+import { firstName } from '@voxa/auth';
 
-type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'cancelled';
+type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'deleted' | 'cancelled';
 
 interface Message {
   id: string;
@@ -50,9 +53,16 @@ function errorText(err: unknown): string {
     : detail || 'Algo salió mal. Intenta de nuevo.';
 }
 
+const THEME_BUTTON: Record<ThemeChoice, { icon: 'themeSystem' | 'themeLight' | 'themeDark'; label: string }> = {
+  system: { icon: 'themeSystem', label: 'Tema: como el sistema' },
+  light: { icon: 'themeLight', label: 'Tema: claro' },
+  dark: { icon: 'themeDark', label: 'Tema: oscuro' },
+};
+
 export default function ChatScreen() {
   const { c } = useTheme();
   const session = useSession();
+  const theme = useThemeChoice();
 
   // Cerrar sesión borra la sesión guardada; el layout raíz vuelve solo al inicio de sesión
   const confirmSignOut = () =>
@@ -79,6 +89,8 @@ export default function ChatScreen() {
   // Usamos useRef porque lo leemos dentro de callbacks de voz.
   const pendingRef = useRef<{ messageId: string; expenses: PendingExpense[] } | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  // Presupuesto a medias (Voxa preguntó la categoría o el monto); va con la siguiente frase
+  const pendingBudgetRef = useRef<PendingBudget | null>(null);
 
   const addMessage = (message: Omit<Message, 'id'>): string => {
     const id = newId();
@@ -113,7 +125,16 @@ export default function ChatScreen() {
     say(reply.message);
     // El backend responde { expenses: [...] } si espera confirmación,
     // o { transactions: [...] } si ya guardó.
-    const data = (reply.data ?? {}) as { expenses?: PendingExpense[]; transactions?: Transaction[] };
+    const data = (reply.data ?? {}) as {
+      expenses?: PendingExpense[];
+      transactions?: Transaction[];
+      pendingBudget?: PendingBudget;
+    };
+    // Solo se recuerda el presupuesto mientras Voxa siga preguntando por él
+    pendingBudgetRef.current =
+      (reply.intent === 'CREATE_BUDGET' || reply.intent === 'DELETE_BUDGET') && reply.needs_confirmation
+        ? (data.pendingBudget ?? null)
+        : null;
     const isExpense = reply.intent === 'ADD_EXPENSE';
     const saved = !!data.transactions?.length && (isExpense || reply.intent === 'UPDATE_EXPENSE');
     setLastMood(saved ? 'celebrando' : 'neutral');
@@ -131,6 +152,15 @@ export default function ChatScreen() {
         sender: 'bot',
         expenses: data.transactions.map((t) => ({ ...t, category: t.categoryId })),
         expenseStatus: 'updated',
+      });
+    } else if (reply.intent === 'DELETE_EXPENSE' && data.transactions?.length) {
+      // Gasto ya guardado que se borró por voz ("cancela ese gasto")
+      closePending('cancelled');
+      addMessage({
+        text: reply.message,
+        sender: 'bot',
+        expenses: data.transactions.map((t) => ({ ...t, category: t.categoryId })),
+        expenseStatus: 'deleted',
       });
     } else if (isExpense && data.transactions?.length) {
       // Gastos guardados en DynamoDB (vienen con categoryId en vez de category)
@@ -154,7 +184,7 @@ export default function ChatScreen() {
     addMessage({ text, sender: 'user' });
     setIsProcessing(true);
     try {
-      const reply = await sendChatMessage(text, pendingRef.current?.expenses);
+      const reply = await sendChatMessage(text, pendingRef.current?.expenses, pendingBudgetRef.current);
       console.log('[CHAT] respuesta:', reply);
       handleReply(reply);
     } catch (err) {
@@ -227,6 +257,17 @@ export default function ChatScreen() {
             {session?.email ?? 'Tu asistente financiero'}
           </AppText>
         </View>
+        {/* Tema: cada toque pasa a la siguiente opción (sistema → claro → oscuro) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={THEME_BUTTON[theme].label}
+          accessibilityHint="Toca para cambiar el tema"
+          onPress={() => setTheme(NEXT_THEME[theme])}
+          hitSlop={4}
+          style={({ pressed }) => [styles.signOut, { backgroundColor: pressed ? c.surface2 : 'transparent' }]}
+        >
+          <Icon name={THEME_BUTTON[theme].icon} size={22} color={c.ink2} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Cerrar sesión"
@@ -247,7 +288,7 @@ export default function ChatScreen() {
         // Baja automáticamente al último mensaje
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
-        <Intro />
+        <Intro name={firstName(session)} />
 
         {messages.map((message) => {
           const isUser = message.sender === 'user';
@@ -293,14 +334,14 @@ export default function ChatScreen() {
 }
 
 /** Bienvenida: quién es Voxa y qué le puedes decir. */
-function Intro() {
+function Intro({ name }: { name: string | null }) {
   const { c } = useTheme();
   return (
     <View style={styles.intro}>
       <View style={styles.introHead}>
         <Rufo mood="completo" size={72} decorative />
         <View style={styles.introText}>
-          <AppText variant="title">Hola, soy Voxa.</AppText>
+          <AppText variant="title">{name ? `Hola, ${name}, soy Voxa.` : 'Hola, soy Voxa.'}</AppText>
           <AppText color="ink2">Cuéntame tus gastos o pregúntame por tu plata.</AppText>
         </View>
       </View>

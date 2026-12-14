@@ -539,35 +539,46 @@ la autenticación, sin agregar funciones nuevas.
 
 **Errores conocidos:**
 
--   [ ] Presupuestos por voz: si falta la categoría o el monto, Voxa pregunta pero no recuerda
+-   [x] Presupuestos por voz: si falta la categoría o el monto, Voxa pregunta pero no recuerda
     la respuesta (el `pending` solo existe para gastos). Agregar el pendiente de presupuesto.
--   [ ] Verificar que un gasto registrado por voz se refleje en el dashboard (pendiente del Día 3).
--   [ ] Escribir siempre "Voxa" con V: el reconocimiento de voz en español no distingue V de B y
+-   [x] Verificar que un gasto registrado por voz se refleje en el dashboard (pendiente del Día 3).
+-   [x] Escribir siempre "Voxa" con V: el reconocimiento de voz en español no distingue V de B y
     puede transcribir "Boxa" o "Bosa". Darle "Voxa" como pista al reconocedor (`contextualStrings`
     en `expo-speech-recognition`) y corregir la transcripción antes de mostrarla y enviarla
     (también en la transcripción en vivo). Detalle pequeño, pero se nota en la demo.
--   [ ] Saludo con nombre: "Hola, Maicol, soy Voxa." en el inicio del chat (y en el panel web).
+-   [x] Saludo con nombre: "Hola, Maicol, soy Voxa." en el inicio del chat (y en el panel web).
     Hoy el registro solo pide correo, así que hay que pedir el nombre al crear la cuenta
     (atributo estándar `name` de Cognito, que llega dentro del idToken) y guardarlo en la sesión.
     Si una cuenta no tiene nombre (las creadas antes), usar "Hola, soy Voxa." como ahora.
--   [ ] Web: menú de navegación más original, menos clásico. Hoy es la barra lateral típica
+-   [x] Web: menú de navegación más original, menos clásico. Hoy es la barra lateral típica
     de panel (logo arriba, lista de enlaces con ícono, cuenta abajo). Proponer una navegación
     con la identidad de Rufo (por ejemplo, un riel compacto o una barra flotante) que funcione
     con teclado, en celular y en modo oscuro, sin perder claridad sobre en qué página estás.
--   [ ] Botón para cambiar el tema (claro, oscuro o el del sistema) en la app y en la web.
+-   [x] Botón para cambiar el tema (claro, oscuro o el del sistema) en la app y en la web.
     Hoy el tema sigue solo al sistema. Web: `tokens.css` usa `prefers-color-scheme`, así que
     `build-css.mjs` debe generar también `[data-theme="dark"]`/`[data-theme="light"]` y guardar
     la elección en `localStorage` (aplicarla antes de pintar para que no parpadee). Móvil:
     `Appearance.setColorScheme()` y guardar la elección (SecureStore, tras la compilación EAS).
     Por defecto, "Sistema".
--   [ ] Migrar el runtime de las Lambdas de `nodejs20.x` (obsoleto) a `nodejs24.x`.
--   [ ] Web: reemplazar `confirm()` y `alert()` del navegador por el modal de Voxa al eliminar.
--   [ ] Web: dividir el bundle (más de 500 kB): cargar las gráficas solo en las páginas que las usan.
--   [ ] Web: resolver los avisos de lint (`set-state-in-effect` en `useApi`,
+-   [x] Migrar el runtime de las Lambdas de `nodejs20.x` (obsoleto) a `nodejs24.x`.
+-   [x] Web: reemplazar `confirm()` y `alert()` del navegador por el modal de Voxa al eliminar.
+-   [x] Web: dividir el bundle (más de 500 kB): cargar las gráficas solo en las páginas que las usan.
+-   [x] Web: resolver los avisos de lint (`set-state-in-effect` en `useApi`,
     `only-export-components` en `TableToggle` y `SpendingChart`).
--   [ ] Repositorio: decidir qué hacer con `.expo/` y el `tsconfig.json` de la raíz (sin seguimiento).
+-   [x] Repositorio: decidir qué hacer con `.expo/` y el `tsconfig.json` de la raíz (sin seguimiento).
 
 **Errores encontrados en pruebas:**
+
+-   [x] Voz: "cancela ese gasto" después de guardarlo respondía "lo cancelé" pero el gasto seguía
+    guardado, y "borra el presupuesto de alimentación" no hacía nada. Se agregaron las intenciones
+    `DELETE_EXPENSE` y `DELETE_BUDGET` (el backend borra y LUEGO lo dice), el pendiente de "¿cuál
+    presupuesto borro?" y un filtro: si no había nada pendiente, Voxa no puede afirmar que canceló o guardó algo.
+-   [x] Voz: varios a la vez. Crear varios presupuestos en una frase (guarda los completos y pregunta por
+    el que falta), borrar varios presupuestos ("el de servicios y el de alimentación") y varios gastos
+    ("los últimos 3", "el café y el taxi"; máximo 10 por frase). Los gastos ya aceptaban varios.
+-   [x] "Voxa" llegó como "botza": la corrección ahora cubre B/V + o + sonido de x (x, ks, cs, z, tz, ts) + a.
+-   [x] Verificación completa antes del preview: "borra ese presupuesto" (sin decir cuál) caía en UNKNOWN y
+    Voxa preguntaba sin recordar la pregunta. Ahora es DELETE_BUDGET con category null y el backend pregunta.
 
 -   [ ] Anotar aquí cada error que salga al probar en el Android físico y el navegador:
     cómo reproducirlo, qué se esperaba y qué pasó.
