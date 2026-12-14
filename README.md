@@ -6,6 +6,14 @@
 gastaste, Voxa te lee lo que entendió y te pregunta antes de guardar. Así, llevar el control del dinero
 deja de exigir saber usar una app.
 
+| | |
+|---|---|
+| 🎙️ App de voz (en el navegador) | https://main.d1f2tzhn9r829v.amplifyapp.com |
+| 📊 Panel web | https://main.d6r9e80nzw7k4.amplifyapp.com |
+| 💻 Código | https://github.com/CodeNovaGZ/voxa |
+
+Para probarla, ve a [Pruébalo en 2 minutos](#pruébalo-en-2-minutos-sin-instalar-nada).
+
 ## El problema
 
 Registrar los gastos del mes es una tarea digital que mucha gente abandona o ni siquiera empieza. Las
@@ -155,20 +163,29 @@ voxa/
 
 ## Desarrollo
 
+**Necesitas:** Node.js 24, [AWS CLI](https://aws.amazon.com/cli/) y
+[AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html)
+con una cuenta de AWS que tenga acceso en Amazon Bedrock al modelo Claude Haiku 4.5 (región `us-east-2`).
+
 ```bash
-# Instalar dependencias
+# Descargar el código e instalar dependencias
+git clone https://github.com/CodeNovaGZ/voxa.git
+cd voxa
 npm install
 
 # Backend: compilar y desplegar (si falla por "token" o "Access Denied", correr antes: aws login)
 npm run deploy:backend -- --stack-name voxa-dev --region us-east-2 --capabilities CAPABILITY_IAM --resolve-s3 --parameter-overrides Stage=dev
 
-# Web y app: copiar .env.example como .env en apps/web y apps/mobile,
+# Web y app en tu computador: copiar .env.example como .env en apps/web y apps/mobile,
 # con los valores de las salidas del despliegue (ApiUrl, UserPoolClientId)
 npm run dev:web
 npm run dev:mobile
 
 # Publicar el panel y la app de voz (versión navegador) en Amplify
 npm run deploy:web
+
+# Compilar el APK de Android (necesita cuenta de Expo)
+cd apps/mobile && npx eas-cli build --platform android --profile preview
 ```
 
 Los archivos `.env` no se suben al repositorio.
