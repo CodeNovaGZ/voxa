@@ -577,6 +577,8 @@ la autenticación, sin agregar funciones nuevas.
     el que falta), borrar varios presupuestos ("el de servicios y el de alimentación") y varios gastos
     ("los últimos 3", "el café y el taxi"; máximo 10 por frase). Los gastos ya aceptaban varios.
 -   [x] "Voxa" llegó como "botza": la corrección ahora cubre B/V + o + sonido de x (x, ks, cs, z, tz, ts) + a.
+-   [x] Verificación completa antes del preview: "borra ese presupuesto" (sin decir cuál) caía en UNKNOWN y
+    Voxa preguntaba sin recordar la pregunta. Ahora es DELETE_BUDGET con category null y el backend pregunta.
 
 -   [ ] Anotar aquí cada error que salga al probar en el Android físico y el navegador:
     cómo reproducirlo, qué se esperaba y qué pasó.

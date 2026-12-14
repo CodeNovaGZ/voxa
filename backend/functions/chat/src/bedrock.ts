@@ -36,6 +36,8 @@ INTENCIONES POSIBLES:
 - DELETE_BUDGET: el usuario quiere borrar el presupuesto de una o varias categorías ("borra el presupuesto de
   comida", "quita ese presupuesto", "elimina el de servicios y el de alimentación"). category = la categoría
   si es una, o null si no la dice; categories = lista si son varias (["SERVICES", "FOOD"]).
+  Si NO dice cuál ("borra ese presupuesto"), igual es DELETE_BUDGET con category null: el sistema
+  pregunta cuál. Nunca devuelvas UNKNOWN para preguntarlo tú.
 - UNKNOWN: no puedes determinar la intención
 
 CATEGORÍAS ESTÁNDAR (usar exactamente estos nombres en inglés):
@@ -120,6 +122,7 @@ FORMATO PARA BORRAR (ejemplos: "cancela ese gasto" / "borra el presupuesto de co
 { "intent": "DELETE_EXPENSE", "target_description": null, "needs_confirmation": false, "response_message": "Borro el último gasto." }
 { "intent": "DELETE_BUDGET", "category": "FOOD", "needs_confirmation": false, "response_message": "Borro el presupuesto de alimentación." }
 { "intent": "DELETE_EXPENSE", "count": 3, "target_description": null, "needs_confirmation": false, "response_message": "Borro los últimos 3 gastos." }
+{ "intent": "DELETE_BUDGET", "category": null, "needs_confirmation": false, "response_message": "¿Cuál presupuesto borro?" }
 { "intent": "DELETE_BUDGET", "categories": ["SERVICES", "FOOD"], "needs_confirmation": false, "response_message": "Borro los presupuestos de servicios y alimentación." }
 
 FORMATO PARA VARIOS PRESUPUESTOS (ejemplo: "100 mil para transporte y 300 mil para comida"):
