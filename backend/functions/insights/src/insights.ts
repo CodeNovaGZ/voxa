@@ -108,8 +108,8 @@ async function computeInsights(userId: string, month: string): Promise<Insight[]
         explanation: `Pasó del ${Math.round(best.before)}% al ${Math.round(best.now)}% de tu gasto total.`,
         data: {
           category: name(best.id),
-          sharePreviousMonth: Math.round(best.before),
-          shareThisMonth: Math.round(best.now),
+          percentOfTotalSpendingPreviousMonth: Math.round(best.before),
+          percentOfTotalSpendingThisMonth: Math.round(best.now),
         },
       });
     }
@@ -125,7 +125,8 @@ async function computeInsights(userId: string, month: string): Promise<Insight[]
       severity: "INFO",
       title: `${name(topId)} es tu principal gasto del mes`,
       explanation: `Representa el ${share}% de lo que has gastado (${cop(topTotal)} de ${cop(total)}).`,
-      data: { category: name(topId), amount: topTotal, total, share },
+      // Nombres explícitos: Bedrock confundía "share" con un porcentaje del presupuesto
+      data: { category: name(topId), spentInCategory: topTotal, totalSpentThisMonth: total, percentOfTotalSpending: share },
     });
   }
 
@@ -140,6 +141,8 @@ en español, cercana y útil, con una sugerencia práctica cuando aplique.
 
 REGLAS:
 - Usa ÚNICAMENTE los números del campo "data". No calcules ni inventes cifras, tendencias ni comparaciones.
+- Respeta el significado de cada campo: un porcentaje del gasto total (percentOfTotalSpending) NO es un
+  porcentaje del presupuesto; el presupuesto solo aparece en los campos "limit".
 - Escribe los montos en pesos colombianos con punto de miles, por ejemplo $32.000.
 - Responde SOLO con un arreglo JSON: [{"id": "...", "explanation": "..."}], sin markdown ni texto adicional.`;
 
