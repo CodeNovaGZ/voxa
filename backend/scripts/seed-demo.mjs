@@ -5,14 +5,14 @@
 //   - Entretenimiento pesa más que el mes pasado
 //   - La categoría principal del mes
 //
-//   node backend/scripts/seed-demo.mjs [--email demo@voxa.app] [--name Maicol] [--stack voxa-dev]
+//   VOXA_DEMO_PASSWORD='...' node backend/scripts/seed-demo.mjs [--email demo@voxa.app] [--name Maicol]
 //
-// Cada vez que corre: borra los datos de esa cuenta, le pone una contraseña nueva (la imprime
-// una sola vez; no se guarda en ningún archivo) y vuelve a cargar los datos. Córrelo justo
-// antes de la demo para empezar limpio.
+// Es la cuenta con la que el jurado entra a verificar, así que la contraseña es FIJA: la eliges
+// tú y se pasa por la variable VOXA_DEMO_PASSWORD (nunca en el código ni en el repositorio).
+// Cada vez que corre: borra los datos de esa cuenta, le pone esa misma contraseña y vuelve a
+// cargar los datos. Córrelo antes de entregar (y si alguien desordena la cuenta) para dejarla limpia.
 // Necesita sesión de AWS (aws login) con permisos de Cognito, CloudFormation y DynamoDB.
 import { execFileSync } from "node:child_process";
-import { randomInt } from "node:crypto";
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, arg, i, all) => {
@@ -37,9 +37,12 @@ const table = JSON.parse(aws("cloudformation", "describe-stack-resources", "--st
 ).PhysicalResourceId;
 
 // ─── Cuenta ───────────────────────────────────────────────────────────────────
-// Contraseña aleatoria: letras y números, sin caracteres confusos al dictarla (0/O, 1/l)
-const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const password = "Voxa" + Array.from({ length: 10 }, () => alphabet[randomInt(alphabet.length)]).join("") + "7";
+// Contraseña fija elegida por ti; la regla de Cognito: 8 caracteres o más, con al menos un número
+const password = process.env.VOXA_DEMO_PASSWORD;
+if (!password || password.length < 8 || !/\d/.test(password)) {
+  console.error("Falta VOXA_DEMO_PASSWORD (8 caracteres o más, con un número). Ejemplo:\n  VOXA_DEMO_PASSWORD='...' node backend/scripts/seed-demo.mjs");
+  process.exit(1);
+}
 
 try {
   aws("cognito-idp", "admin-get-user", "--user-pool-id", poolId, "--username", email);
@@ -126,4 +129,4 @@ for (const [categoryId, limit] of [["FOOD", 600000], ["TRANSPORT", 250000], ["EN
 const insights = await (await fetch(api + "/insights", { headers })).json();
 console.log(`Cuenta de demo lista: ${count} movimientos y 3 presupuestos.`);
 console.log(`Insights de hoy: ${(insights.insights ?? []).map((i) => i.title).join(" | ") || "ninguno"}`);
-console.log(`\nCorreo:     ${email}\nContraseña: ${password}\n(No se guarda en ningún lado: anótala. Al volver a correr el script cambia.)`);
+console.log(`\nEntra con: ${email} (contraseña: la de VOXA_DEMO_PASSWORD)`);
