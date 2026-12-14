@@ -1,7 +1,7 @@
 // Presupuestos por voz. Usa el mismo código compartido que el panel web
 // (backend/lib), así la app y el panel ven exactamente los mismos datos.
 import { BedrockResponse, PendingBudget } from "@voxa/shared";
-import { getBudget, putBudget } from "../../../lib/src/db";
+import { deleteBudget, getBudget, putBudget } from "../../../lib/src/db";
 import { listBudgetStatus } from "../../../lib/src/budgets";
 import { listCategories } from "../../../lib/src/categories";
 import { currentMonth } from "../../../lib/src/dates";
@@ -28,7 +28,7 @@ export async function createBudgetFromChat(userId: string, interpreted: BedrockR
           ? `¿Para qué categoría es el presupuesto de ${cop(amount)}? Por ejemplo: alimentación, transporte o entretenimiento.`
           : "¿Para qué categoría quieres el presupuesto? Por ejemplo: alimentación, transporte o entretenimiento."
         : `¿De cuánto quieres el presupuesto mensual para ${category.name.toLowerCase()}?`,
-      data: { pendingBudget: { amount: amount && amount > 0 ? amount : null, category: category?.id ?? null } },
+      data: { pendingBudget: { action: "create", amount: amount && amount > 0 ? amount : null, category: category?.id ?? null } },
     };
   }
 
@@ -97,4 +97,38 @@ export async function getBudgetFromChat(userId: string, interpreted: BedrockResp
       : `En total te quedan ${cop(limit - spent)} de ${cop(limit)} en tus ${budgets.length} presupuestos.`;
   if (alerts.length) message += ` Ojo con ${alerts.join(" y ")}: ${alerts.length === 1 ? "está" : "están"} cerca o por encima del límite.`;
   return { message, data: { items: budgets } };
+}
+
+/** Borra el presupuesto de una categoría y redacta el mensaje DESPUÉS de borrarlo. */
+export async function deleteBudgetFromChat(userId: string, interpreted: BedrockResponse) {
+  const [budgets, categories] = await Promise.all([listBudgetStatus(userId, currentMonth()), listCategories(userId)]);
+  const name = (id: string) => (categories.find((c) => c.id === id)?.name ?? id).toLowerCase();
+
+  if (budgets.length === 0) return { deleted: false, message: "No tienes presupuestos para borrar.", data: null };
+
+  // Sin categoría: si solo hay uno, es ese; si hay varios, preguntamos
+  const target = interpreted.category
+    ? budgets.find((b) => b.categoryId === interpreted.category)
+    : budgets.length === 1
+      ? budgets[0]
+      : undefined;
+
+  if (!target) {
+    const list = budgets.map((b) => name(b.categoryId)).join(", ");
+    return {
+      deleted: false,
+      message: interpreted.category
+        ? `No tienes presupuesto para ${name(interpreted.category)}. Tus presupuestos son: ${list}.`
+        : `¿Cuál presupuesto borro? Tienes: ${list}.`,
+      // La app lo reenvía con la respuesta ("el de transporte") para saber qué se estaba borrando
+      data: { pendingBudget: { action: "delete", amount: null, category: null } },
+    };
+  }
+
+  await deleteBudget(userId, target.categoryId);
+  return {
+    deleted: true,
+    message: `Listo, borré el presupuesto de ${name(target.categoryId)} (${cop(target.limit)} al mes). Tus gastos siguen guardados.`,
+    data: { items: [target] },
+  };
 }

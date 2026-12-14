@@ -8,6 +8,8 @@ export const IntentSchema = z.enum([
   "GET_BUDGET",
   "CREATE_BUDGET",
   "UPDATE_EXPENSE",
+  "DELETE_EXPENSE",
+  "DELETE_BUDGET",
   "UNKNOWN",
 ]);
 
@@ -41,7 +43,7 @@ export const BedrockResponseSchema = z.object({
   // GET_EXPENSES: rango de fechas ya resuelto por el modelo ("esta semana" -> lunes..hoy)
   date_from: z.string().nullable().optional(),
   date_to: z.string().nullable().optional(),
-  // UPDATE_EXPENSE: palabras con las que el usuario identifica el gasto ("la gasolina"); null = el último
+  // UPDATE_EXPENSE / DELETE_EXPENSE: palabras con las que el usuario identifica el gasto ("la gasolina"); null = el último
   target_description: z.string().nullable().optional(),
   needs_confirmation: z.boolean().default(false),
   response_message: z.string(),
@@ -178,7 +180,9 @@ export const PendingExpenseSchema = ExpenseItemSchema;
 export type PendingExpense = z.infer<typeof PendingExpenseSchema>;
 
 // Presupuesto a medias: Voxa preguntó por la categoría o el monto que faltaba
+// (action "create") o cuál presupuesto borrar (action "delete")
 export const PendingBudgetSchema = z.object({
+  action: z.enum(["create", "delete"]).default("create"),
   amount: z.number().positive().nullable().optional(),
   category: z.string().nullable().optional(),
 });

@@ -11,8 +11,8 @@ import { createTransaction } from "../../../lib/src/db";
 import { userIdFrom } from "../../../lib/src/auth";
 import { HttpError } from "../../../lib/src/http";
 import { todayString } from "../../../lib/src/dates";
-import { queryExpenses, updateExpenseFromChat } from "./expenses";
-import { createBudgetFromChat, getBudgetFromChat } from "./budgets";
+import { deleteExpenseFromChat, queryExpenses, updateExpenseFromChat } from "./expenses";
+import { createBudgetFromChat, deleteBudgetFromChat, getBudgetFromChat } from "./budgets";
 
 // ─── Helper: respuesta HTTP estandarizada ─────────────────────────────────────
 
@@ -82,6 +82,11 @@ function savedMessage(saved: Transaction[]): string {
     ? `Listo, registré ${formatCOP(total)}.`
     : `Listo, registré ${saved.length} gastos por ${formatCOP(total)} en total.`;
 }
+
+// Frases en pasado que afirman una acción ("cancelé", "no se guardó nada", "fueron borrados").
+// Preguntas como "¿quieres registrar un gasto?" no cuentan.
+const CLAIMS_ACTION =
+  /\b(cancel[eé]|borr[eé]|elimin[eé]|anul[eé]|guard[eé]|registr[eé]|no se (guard|registr)[oó]|(fue|fueron|quedó|quedaron) (cancelad|borrad|eliminad|anulad|guardad|registrad))/i;
 
 // ─── Handler principal ────────────────────────────────────────────────────────
 // Lambda llama a esta función por cada petición que llega desde API Gateway.
@@ -247,9 +252,37 @@ export const handler = async (
         });
       }
 
-      default: {
+      case "DELETE_EXPENSE": {
+        // Borrar un gasto ya guardado: el backend lo busca, lo borra y LUEGO lo dice
+        const result = await deleteExpenseFromChat(userId, interpreted);
         return response(200, {
-          message: interpreted.response_message,
+          message: result.message,
+          intent: interpreted.intent,
+          data: result.data,
+          needs_confirmation: !result.deleted,
+        });
+      }
+
+      case "DELETE_BUDGET": {
+        const result = await deleteBudgetFromChat(userId, interpreted);
+        return response(200, {
+          message: result.message,
+          intent: interpreted.intent,
+          data: result.data,
+          needs_confirmation: !result.deleted,
+        });
+      }
+
+      default: {
+        // Si no había nada pendiente, Voxa no hizo nada: el modelo no puede decir que
+        // canceló, borró o guardó algo (pasó con "olvídalo, cancela ese gasto")
+        const nothingPending = !pending?.length && !pendingBudget;
+        const claimsAction = CLAIMS_ACTION.test(interpreted.response_message);
+        return response(200, {
+          message:
+            nothingPending && claimsAction
+              ? 'No hice ningún cambio. Si quieres borrar un gasto ya guardado, dime "borra el último gasto".'
+              : interpreted.response_message,
           intent: "UNKNOWN",
           data: null,
           needs_confirmation: false,

@@ -13,6 +13,8 @@ export type Intent =
   | 'GET_BUDGET'
   | 'CREATE_BUDGET'
   | 'UPDATE_EXPENSE'
+  | 'DELETE_EXPENSE'
+  | 'DELETE_BUDGET'
   | 'UNKNOWN';
 
 // Gasto interpretado por la IA que espera confirmación
@@ -44,6 +46,7 @@ export interface ChatResponse {
 
 // Presupuesto a medias: Voxa preguntó la categoría o el monto que faltaba
 export interface PendingBudget {
+  action?: 'create' | 'delete';
   amount: number | null;
   category: string | null;
 }

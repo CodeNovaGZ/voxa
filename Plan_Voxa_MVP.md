@@ -569,6 +569,11 @@ la autenticación, sin agregar funciones nuevas.
 
 **Errores encontrados en pruebas:**
 
+-   [x] Voz: "cancela ese gasto" después de guardarlo respondía "lo cancelé" pero el gasto seguía
+    guardado, y "borra el presupuesto de alimentación" no hacía nada. Se agregaron las intenciones
+    `DELETE_EXPENSE` y `DELETE_BUDGET` (el backend borra y LUEGO lo dice), el pendiente de "¿cuál
+    presupuesto borro?" y un filtro: si no había nada pendiente, Voxa no puede afirmar que canceló o guardó algo.
+
 -   [ ] Anotar aquí cada error que salga al probar en el Android físico y el navegador:
     cómo reproducirlo, qué se esperaba y qué pasó.
 

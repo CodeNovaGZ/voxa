@@ -1,7 +1,7 @@
 // Consultar y corregir gastos por voz. Usa el mismo código compartido que el
 // panel web (backend/lib): la app y el panel ven exactamente los mismos datos.
 import { BedrockResponse, Transaction } from "@voxa/shared";
-import { listTransactions, updateTransaction } from "../../../lib/src/db";
+import { deleteTransaction, listTransactions, updateTransaction } from "../../../lib/src/db";
 import { listCategories } from "../../../lib/src/categories";
 import { isValidDate, monthRange, previousMonth, todayString } from "../../../lib/src/dates";
 
@@ -91,32 +91,61 @@ export async function queryExpenses(userId: string, interpreted: BedrockResponse
 
 // ─── Corregir un gasto ya guardado ────────────────────────────────────────────
 
-export async function updateExpenseFromChat(userId: string, interpreted: BedrockResponse) {
+/**
+ * Gasto reciente al que se refiere el usuario: el que coincida con lo que dijo
+ * ("la gasolina") o, si no dijo nada ("ese", "el último"), el último registrado.
+ * Busca en este mes y el anterior, del más reciente al más antiguo.
+ */
+async function findRecentExpense(
+  userId: string,
+  targetDescription: string | null | undefined,
+  nameOf: (id: string) => string,
+  verb: string
+): Promise<{ ok: true; target: Transaction } | { ok: false; message: string }> {
   const today = todayString();
-  const categories = await listCategories(userId);
-  const nameOf = (id: string) => (categories.find((c) => c.id === id)?.name ?? id).toLowerCase();
-
-  // Buscamos entre los gastos de este mes y el anterior, del más reciente al más antiguo
   const from = monthRange(previousMonth(today.slice(0, 7))).from;
   const recent = (await listTransactions(userId, { from, to: today }))
     .filter((t) => t.type === "EXPENSE")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  if (recent.length === 0) {
-    return { updated: false, message: "No encontré gastos recientes para corregir.", data: null };
-  }
+  if (recent.length === 0) return { ok: false, message: `No encontré gastos recientes para ${verb}.` };
 
-  // ¿Cuál gasto? El que coincida con lo que dijo el usuario, o el último registrado
-  let target: Transaction | undefined = recent[0];
-  const hint = interpreted.target_description ? normalize(interpreted.target_description) : "";
-  if (hint) {
-    target = recent.find(
-      (t) => normalize(t.description ?? "").includes(hint) || normalize(nameOf(t.categoryId)).includes(hint)
-    );
-    if (!target) {
-      return { updated: false, message: `No encontré un gasto reciente de "${interpreted.target_description}". ¿Cuál quieres corregir?`, data: null };
-    }
-  }
+  const hint = targetDescription ? normalize(targetDescription) : "";
+  if (!hint) return { ok: true, target: recent[0] };
+  const target = recent.find(
+    (t) => normalize(t.description ?? "").includes(hint) || normalize(nameOf(t.categoryId)).includes(hint)
+  );
+  return target
+    ? { ok: true, target }
+    : { ok: false, message: `No encontré un gasto reciente de "${targetDescription}". ¿Cuál quieres ${verb}?` };
+}
+
+/** Borra un gasto ya guardado ("cancela ese gasto") y redacta el mensaje DESPUÉS de borrarlo. */
+export async function deleteExpenseFromChat(userId: string, interpreted: BedrockResponse) {
+  const categories = await listCategories(userId);
+  const nameOf = (id: string) => (categories.find((c) => c.id === id)?.name ?? id).toLowerCase();
+
+  const found = await findRecentExpense(userId, interpreted.target_description, nameOf, "borrar");
+  if (!found.ok) return { deleted: false, message: found.message, data: null };
+
+  const target = found.target;
+  await deleteTransaction(userId, target.id);
+  const label = (target.description || nameOf(target.categoryId)).toLowerCase();
+  return {
+    deleted: true,
+    message: `Listo, borré el gasto de ${label} por ${cop(target.amount)}.`,
+    data: { transactions: [target] },
+  };
+}
+
+export async function updateExpenseFromChat(userId: string, interpreted: BedrockResponse) {
+  const today = todayString();
+  const categories = await listCategories(userId);
+  const nameOf = (id: string) => (categories.find((c) => c.id === id)?.name ?? id).toLowerCase();
+
+  const found = await findRecentExpense(userId, interpreted.target_description, nameOf, "corregir");
+  if (!found.ok) return { updated: false, message: found.message, data: null };
+  const target = found.target;
 
   // Cambios pedidos, validados aquí (Bedrock solo los interpreta)
   const changes: Partial<Pick<Transaction, "amount" | "categoryId" | "description" | "date">> = {};

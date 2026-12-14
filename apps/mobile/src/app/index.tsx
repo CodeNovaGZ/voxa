@@ -22,7 +22,7 @@ import { say, stopSpeaking, useIsSpeaking } from '@/services/speech';
 import { auth, useSession } from '@/services/auth';
 import { firstName } from '@voxa/auth';
 
-type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'cancelled';
+type ExpenseStatus = 'pending' | 'saved' | 'updated' | 'deleted' | 'cancelled';
 
 interface Message {
   id: string;
@@ -124,7 +124,9 @@ export default function ChatScreen() {
     };
     // Solo se recuerda el presupuesto mientras Voxa siga preguntando por él
     pendingBudgetRef.current =
-      reply.intent === 'CREATE_BUDGET' && reply.needs_confirmation ? (data.pendingBudget ?? null) : null;
+      (reply.intent === 'CREATE_BUDGET' || reply.intent === 'DELETE_BUDGET') && reply.needs_confirmation
+        ? (data.pendingBudget ?? null)
+        : null;
     const isExpense = reply.intent === 'ADD_EXPENSE';
     const saved = !!data.transactions?.length && (isExpense || reply.intent === 'UPDATE_EXPENSE');
     setLastMood(saved ? 'celebrando' : 'neutral');
@@ -142,6 +144,15 @@ export default function ChatScreen() {
         sender: 'bot',
         expenses: data.transactions.map((t) => ({ ...t, category: t.categoryId })),
         expenseStatus: 'updated',
+      });
+    } else if (reply.intent === 'DELETE_EXPENSE' && data.transactions?.length) {
+      // Gasto ya guardado que se borró por voz ("cancela ese gasto")
+      closePending('cancelled');
+      addMessage({
+        text: reply.message,
+        sender: 'bot',
+        expenses: data.transactions.map((t) => ({ ...t, category: t.categoryId })),
+        expenseStatus: 'deleted',
       });
     } else if (isExpense && data.transactions?.length) {
       // Gastos guardados en DynamoDB (vienen con categoryId en vez de category)

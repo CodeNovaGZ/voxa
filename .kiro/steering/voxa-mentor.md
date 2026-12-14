@@ -98,6 +98,7 @@ móvil en SecureStore si el build lo trae, si no en memoria (hay que iniciar ses
 - [x] Web: modal de Voxa en vez de confirm()/alert() (`ConfirmDialog` en ui.tsx)
 - [ ] Web: dividir bundle (>500 kB, Recharts); avisos de lint
 - [ ] Repo: decidir sobre `.expo/` y `tsconfig.json` de la raíz
+- [x] Voz: borrar gasto guardado ("cancela ese gasto") y borrar presupuesto → DELETE_EXPENSE / DELETE_BUDGET
 - [ ] Errores encontrados al probar en Android y navegador (anotar cómo reproducirlos)
 Reglas: un fix a la vez con su prueba; nada de funciones nuevas; repetir la demo al terminar.
 

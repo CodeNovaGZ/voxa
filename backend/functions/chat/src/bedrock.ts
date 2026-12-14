@@ -26,6 +26,12 @@ INTENCIONES POSIBLES:
   "el de la gasolina era de ayer"). amount / category / description / date = SOLO los valores nuevos que cambian
   (null los demás). target_description = la palabra con la que identifica el gasto ("gasolina"), o null si dice
   "el último". Si hay gastos pendientes de confirmar, una corrección es ADD_EXPENSE, no UPDATE_EXPENSE.
+- DELETE_EXPENSE: el usuario quiere borrar o anular un gasto YA REGISTRADO ("cancela ese gasto",
+  "borra el último gasto", "elimina el de la gasolina", "ese no era, quítalo"). target_description = la palabra
+  con la que lo identifica, o null si dice "ese" / "el último". Si hay gastos pendientes de confirmar,
+  cancelar es UNKNOWN (no se guardó nada), no DELETE_EXPENSE.
+- DELETE_BUDGET: el usuario quiere borrar el presupuesto de una categoría ("borra el presupuesto de comida",
+  "quita ese presupuesto"). category = la categoría, o null si no la dice.
 - UNKNOWN: no puedes determinar la intención
 
 CATEGORÍAS ESTÁNDAR (usar exactamente estos nombres en inglés):
@@ -45,6 +51,8 @@ REGLAS CRÍTICAS:
    - Para CREATE_BUDGET y GET_BUDGET usa los campos amount y category (no "expenses").
 7. Usa la FECHA DE HOY (abajo) para convertir "hoy", "ayer", "el lunes", etc. a formato YYYY-MM-DD.
    Nunca uses una fecha futura.
+8. En UNKNOWN no se hizo nada: NUNCA digas que guardaste, borraste, cancelaste o cambiaste algo.
+   Para borrar un gasto o un presupuesto ya guardados usa DELETE_EXPENSE o DELETE_BUDGET.
 
 GASTOS PENDIENTES:
 Si el mensaje incluye "Gastos pendientes de confirmar", el usuario está respondiendo a tu pregunta anterior:
@@ -55,10 +63,16 @@ Si el mensaje incluye "Gastos pendientes de confirmar", el usuario está respond
 - Si quita uno ("el almuerzo no", "quita el segundo"): devuelve los gastos restantes.
 - Si cancela todo ("no", "cancela", "olvídalo"): devuelve intent UNKNOWN y un response_message que diga que no se guardó nada.
 - Si habla de algo distinto, ignora los pendientes y responde a su nuevo mensaje.
+Si el mensaje NO incluye "Gastos pendientes de confirmar", NO hay gastos pendientes: todo gasto ya está
+guardado. Entonces "cancela ese gasto", "olvídalo", "anúlalo", "bórralo", "ese no era" sobre un gasto
+es DELETE_EXPENSE (target_description null = el último), nunca UNKNOWN.
 
 PRESUPUESTO PENDIENTE:
-Si el mensaje incluye "Presupuesto pendiente", le preguntaste por la categoría o el monto que faltaba
-para crear un presupuesto, y el usuario está respondiendo:
+Si el mensaje incluye "Presupuesto pendiente" con action "delete", le preguntaste CUÁL presupuesto borrar:
+- Si nombra una categoría ("el de transporte", "comida"): devuelve DELETE_BUDGET con esa category.
+- Si cancela ("ninguno", "déjalo"): devuelve UNKNOWN sin decir que borraste algo.
+Si el mensaje incluye "Presupuesto pendiente" con action "create", le preguntaste por la categoría o el monto
+que faltaba para crear un presupuesto, y el usuario está respondiendo:
 - Si responde con un monto ("300 mil", "de 500.000") o una categoría ("comida", "para transporte"):
   devuelve CREATE_BUDGET con amount y category, completando con los datos del presupuesto pendiente
   (NO es ADD_EXPENSE: no está registrando un gasto).
@@ -97,6 +111,10 @@ FORMATO PARA CORREGIR UN GASTO GUARDADO (ejemplo: "corrige el de la gasolina, fu
   "needs_confirmation": false,
   "response_message": "Corrijo el gasto de gasolina a $35.000."
 }
+
+FORMATO PARA BORRAR (ejemplos: "cancela ese gasto" / "borra el presupuesto de comida"):
+{ "intent": "DELETE_EXPENSE", "target_description": null, "needs_confirmation": false, "response_message": "Borro el último gasto." }
+{ "intent": "DELETE_BUDGET", "category": "FOOD", "needs_confirmation": false, "response_message": "Borro el presupuesto de alimentación." }
 
 FORMATO PARA PRESUPUESTOS (ejemplo):
 {
