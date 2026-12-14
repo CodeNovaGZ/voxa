@@ -606,11 +606,12 @@ convincente.
 -   [ ] Verificar cálculos de presupuestos.
 -   [ ] Probar edición y eliminación.
 -   [ ] Corregir errores prioritarios.
--   [ ] Preparar datos de demostración.
--   [ ] Desplegar aplicación web.
+-   [x] Preparar datos de demostración: `backend/scripts/seed-demo.mjs` (cuenta demo@voxa.app).
+-   [x] Desplegar aplicación web: Amplify Hosting (en la plantilla de SAM), `npm run deploy:web`.
+    https://main.d6r9e80nzw7k4.amplifyapp.com
 -   [ ] Revisar logs en CloudWatch.
 -   [ ] Documentar arquitectura.
--   [ ] Preparar README.
+-   [x] Preparar README (enfocado en el Reto 3).
 -   [ ] Ensayar presentación.
 
 **Entregable:** MVP desplegado, probado y listo para presentar.

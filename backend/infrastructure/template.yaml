@@ -354,6 +354,29 @@ Resources:
       RetentionInDays: 7
 
 # ─── Outputs ──────────────────────────────────────────────────────────────────
+  # ─── Panel web (Amplify Hosting) ──────────────────────────────────────────
+  # Amplify guarda y sirve la web ya compilada (apps/web/dist) con HTTPS.
+  # Se publica subiendo un .zip con: npm run deploy:web (sin GitHub).
+  VoxaWebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub "voxa-web-${Stage}"
+      Description: Panel web de Voxa
+      Platform: WEB
+      CustomRules:
+        # Rutas de React (/presupuestos, /login…): si no es un archivo, entrega index.html
+        # y React decide qué página mostrar. Sin esto, abrir un enlace directo daría 404.
+        - Source: "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|webmanifest)$)([^.]+$)/>"
+          Target: /index.html
+          Status: "200"
+
+  VoxaWebBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt VoxaWebApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+
 Outputs:
   ApiUrl:
     Description: URL base de la API de Voxa
@@ -372,6 +395,14 @@ Outputs:
   UserPoolClientId:
     Description: ID del App Client de Cognito (va en el .env de las apps)
     Value: !Ref VoxaUserPoolClient
+
+  WebAppId:
+    Description: ID de la app de Amplify (lo usa npm run deploy:web)
+    Value: !GetAtt VoxaWebApp.AppId
+
+  WebUrl:
+    Description: Enlace público del panel web
+    Value: !Sub "https://main.${VoxaWebApp.DefaultDomain}"
 
   TableName:
     Description: Nombre de la tabla DynamoDB

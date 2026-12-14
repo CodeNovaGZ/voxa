@@ -71,7 +71,15 @@ const items = JSON.parse(
   aws("dynamodb", "query", "--table-name", table, "--key-condition-expression", "PK = :pk",
     "--expression-attribute-values", JSON.stringify({ ":pk": { S: `USER#${sub}` } }), "--projection-expression", "PK,SK")
 ).Items;
-for (const key of items) aws("dynamodb", "delete-item", "--table-name", table, "--key", JSON.stringify(key));
+// En lotes de 25 (el máximo de DynamoDB): segundos en vez de un minuto borrando de a uno
+console.log(`Borrando ${items.length} registros anteriores…`);
+for (let i = 0; i < items.length; i += 25) {
+  const requests = items.slice(i, i + 25).map((Key) => ({ DeleteRequest: { Key } }));
+  let pending = { [table]: requests };
+  while (Object.keys(pending).length) {
+    pending = aws("dynamodb", "batch-write-item", "--request-items", JSON.stringify(pending)).UnprocessedItems ?? {};
+  }
+}
 
 async function post(path, body) {
   const res = await fetch(api + path, { method: "POST", headers, body: JSON.stringify(body) });
@@ -110,6 +118,7 @@ const currentMonth = [
   [12, "FOOD", 64000, "Restaurante"], [12, "TRANSPORT", 19000, "Taxi"], [13, "FOOD", 23000, "Almuerzo"],
 ];
 
+console.log("Cargando gastos y presupuestos de muestra…");
 let count = 0;
 for (const [d, categoryId, amount, description] of previousMonth) {
   await post("/transactions", { categoryId, amount, description, date: iso(prev.y, prev.m, d) });

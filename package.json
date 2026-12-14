@@ -11,7 +11,8 @@
     "dev:web": "npm run dev --workspace=apps/web",
     "dev:mobile": "npm run start --workspace=apps/mobile",
     "build:backend": "npm run build -w packages/shared && npm run build -w backend/functions",
-    "deploy:backend": "npm run build:backend && cd backend/infrastructure && sam deploy"
+    "deploy:backend": "npm run build:backend && cd backend/infrastructure && sam deploy",
+    "deploy:web": "node apps/web/scripts/deploy.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

@@ -19,6 +19,8 @@ Sin registro no hay control, y sin control llegan las deudas.
 
 ## Pruébalo
 
+**Panel web:** https://main.d6r9e80nzw7k4.amplifyapp.com
+
 Cuenta de demostración con un mes de gastos y presupuestos ya cargados (sirve en la app y en el panel web):
 
 | Correo | Contraseña |
@@ -87,6 +89,7 @@ Panel web ────────┘   (Cognito valida       └── Amazon D
 | Cómputo | AWS Lambda (Node.js 24 + TypeScript) |
 | IA | Amazon Bedrock (Claude Haiku 4.5) |
 | Base de datos | Amazon DynamoDB |
+| Hosting del panel | AWS Amplify Hosting |
 | Infraestructura | AWS SAM, región `us-east-2` (Ohio) |
 
 ## Demo (3 minutos)
@@ -132,6 +135,9 @@ npm run deploy:backend -- --stack-name voxa-dev --region us-east-2 --capabilitie
 # con los valores de las salidas del despliegue (ApiUrl, UserPoolClientId)
 npm run dev:web
 npm run dev:mobile
+
+# Publicar el panel web en Amplify (compila con las salidas del despliegue y sube el .zip)
+npm run deploy:web
 ```
 
 Los archivos `.env` no se suben al repositorio.
