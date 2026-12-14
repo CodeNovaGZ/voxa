@@ -523,7 +523,8 @@ la web, con la misma cuenta. Hoy todo se guarda con un usuario fijo (`USER_ID = 
 
 **Reglas de la fase:**
 
--   No guardar contraseñas ni tokens en el código ni en el repositorio.
+-   No guardar contraseñas ni tokens en el código ni en el repositorio. Única excepción, decidida a
+    propósito: la cuenta de demostración `demo@voxa.app` (solo datos de prueba) está en el README para el jurado.
 -   No cambiar la lógica del chat: solo cambia de dónde sale el usuario.
 -   La cuenta de demostración debe tener los datos de la demo antes del Día 4.
 
