@@ -376,9 +376,10 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
   },
+  // Botones del encabezado: 48 dp, el mínimo que pide Android para tocar con comodidad
   signOut: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',

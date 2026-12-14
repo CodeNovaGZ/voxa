@@ -49,7 +49,8 @@ export default function Login() {
           <AppText variant="footnote" color="ink2">
             ¿No tienes cuenta?
           </AppText>
-          <TextLink onPress={() => router.replace('/registro')}>Crea una</TextLink>
+          {/* push (no replace): el botón Atrás de Android vuelve aquí en vez de cerrar la app */}
+          <TextLink onPress={() => router.push('/registro')}>Crea una</TextLink>
         </>
       }
     >

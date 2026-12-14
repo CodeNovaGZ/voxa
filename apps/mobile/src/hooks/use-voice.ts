@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Linking } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import {
   ExpoSpeechRecognitionModule,
@@ -12,6 +13,7 @@ const SILENT_ERRORS = new Set(['no-speech', 'speech-timeout', 'aborted']);
 
 const ERROR_MESSAGES: Record<string, string> = {
   'not-allowed': 'Necesito permiso para usar el micrófono.',
+  blocked: 'El micrófono está bloqueado para Voxa. Toca otra vez para abrir Ajustes y permitirlo.',
   'service-not-allowed': 'El reconocimiento de voz no está disponible en este teléfono.',
   'language-not-supported': 'Tu teléfono no reconoce español. Instala el paquete de voz en español de Google.',
   network: 'Sin conexión: el reconocimiento de voz necesita internet.',
@@ -65,10 +67,21 @@ export function useVoice(onFinal: (text: string) => void) {
     setIsListening(false);
   });
 
+  // Si Android ya no vuelve a pedir el permiso (lo negaron dos veces), el siguiente toque
+  // abre los Ajustes de la app: si no, la persona quedaría atascada sin poder hablar.
+  const blocked = useRef(false);
+
   const start = async () => {
+    if (blocked.current) {
+      blocked.current = false;
+      setError(null);
+      Linking.openSettings();
+      return;
+    }
     const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!permission.granted) {
-      setError(ERROR_MESSAGES['not-allowed']);
+      blocked.current = !permission.canAskAgain;
+      setError(ERROR_MESSAGES[blocked.current ? 'blocked' : 'not-allowed']);
       return;
     }
     ExpoSpeechRecognitionModule.start({

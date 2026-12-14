@@ -47,7 +47,7 @@ export default function Register() {
           <AppText variant="footnote" color="ink2">
             ¿Ya tienes cuenta?
           </AppText>
-          <TextLink onPress={() => router.replace('/login')}>Inicia sesión</TextLink>
+          <TextLink onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}>Inicia sesión</TextLink>
         </>
       }
     >

@@ -577,6 +577,9 @@ la autenticación, sin agregar funciones nuevas.
     el que falta), borrar varios presupuestos ("el de servicios y el de alimentación") y varios gastos
     ("los últimos 3", "el café y el taxi"; máximo 10 por frase). Los gastos ya aceptaban varios.
 -   [x] "Voxa" llegó como "botza": la corrección ahora cubre B/V + o + sonido de x (x, ks, cs, z, tz, ts) + a.
+-   [x] Revisión de accesibilidad del APK en emulador (árbol de accesibilidad = lo que lee TalkBack): todo
+    botón y campo tiene nombre. Arreglado: Atrás desde "Crea tu cuenta" cerraba la app; botones del
+    encabezado de 44 a 48 dp; si el micrófono queda bloqueado, el siguiente toque abre Ajustes.
 -   [x] Verificación completa antes del preview: "borra ese presupuesto" (sin decir cuál) caía en UNKNOWN y
     Voxa preguntaba sin recordar la pregunta. Ahora es DELETE_BUDGET con category null y el backend pregunta.
 
